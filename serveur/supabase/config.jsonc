@@ -1,0 +1,25 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "angle-mort",
+  "api": { "enabled": true, "port": 54321, "schemas": ["public"], "extra_search_path": ["public", "extensions"], "max_rows": 1000 },
+  "db": { "port": 54322, "shadow_port": 54320, "major_version": 17 },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "analytics": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "storage": { "enabled": true, "file_size_limit": "2MiB" },
+  "auth": {
+    "enabled": true,
+    "site_url": "https://kiksouu.github.io/angle-mort/",
+    "jwt_expiry": 3600,
+    "enable_refresh_token_rotation": true,
+    // L'invitation est vérifiée par la base, à la création du compte.
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "minimum_password_length": 10,
+    "rate_limit": { "sign_in_sign_ups": 1000 },
+    // Aucun e-mail n'est envoyé : l'adresse est fabriquée à partir du pseudo.
+    "email": { "enabled": true, "enable_signup": true, "enable_confirmations": false }
+  }
+}

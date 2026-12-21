@@ -1,0 +1,7 @@
+{
+  "name": "angle-mort-serveur",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "vitest run" },
+  "devDependencies": { "@supabase/supabase-js": "2.121.0", "supabase": "3.7.0", "vitest": "^5.0.0" }
+}
