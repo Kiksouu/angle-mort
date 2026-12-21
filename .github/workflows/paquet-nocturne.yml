@@ -1,0 +1,51 @@
+name: Paquet nocturne
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      accepter_baisse:
+        description: "Publier même si les données ont baissé de plus de 20 %"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publication
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -e "pipeline[dev]"
+
+      - run: pytest pipeline/tests
+
+      # Le site déjà publié sert de référence au garde-fou, et l'app qu'il contient est conservée.
+      - run: bash tools/restaurer-site.sh
+
+      # Un échec arrête le travail ici : le dernier bon paquet reste en ligne.
+      - run: python -m anglemort construire --sortie dist/paquet ${{ inputs.accepter_baisse && '--accepter-baisse' || '' }}
+
+      - name: Garder les 7 dernières versions
+        run: ls -d dist/paquet/*/ | sort | head -n -7 | xargs -r rm -r
+
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: dist
+          # Sans historique : sinon la branche grossirait de plusieurs Mo chaque nuit.
+          force_orphan: true
+          # Sans ces lignes, le commit porterait le nom du compte.
+          user_name: angle-mort
+          user_email: angle-mort@localhost

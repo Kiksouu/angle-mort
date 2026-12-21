@@ -1,0 +1,14 @@
+{
+  "elements": [
+    {"type": "node", "id": 1, "lon": 5.7275, "lat": 45.1905,
+     "tags": {"man_made": "surveillance", "surveillance": "outdoor", "camera:type": "fixed", "camera:direction": "120", "camera:mount": "wall"}},
+    {"type": "node", "id": 2, "lon": 5.7279, "lat": 45.1907,
+     "tags": {"man_made": "surveillance", "surveillance": "public", "camera:type": "dome", "operator": "Ville de Grenoble"}},
+    {"type": "node", "id": 3, "lon": 5.7285, "lat": 45.1909,
+     "tags": {"man_made": "surveillance", "surveillance": "indoor", "camera:type": "dome"}},
+    {"type": "way", "id": 555, "center": {"lon": 5.7281, "lat": 45.1911},
+     "tags": {"man_made": "surveillance", "surveillance": "indoor;outdoor", "camera:type": "panning"}},
+    {"type": "node", "id": 5, "lon": 5.7290, "lat": 45.1912,
+     "tags": {"man_made": "surveillance", "surveillance": "outdoor", "camera:type": "bizarre"}}
+  ]
+}

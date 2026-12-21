@@ -1,0 +1,5 @@
+source_pdf,act_id,dossier,commune,commune_key,site,cameras,kind,lat,lon,geo_score,geo_label
+a.pdf,38-2022-03-03-0004,2022/1,GRENOBLE,GRENOBLE,Place Grenette,2,voie_publique,45.1905,5.7275,0.8,Place Grenette 38000 Grenoble
+a.pdf,38-2022-03-03-0004,2022/1,GRENOBLE,GRENOBLE,Hall de la mairie,3,interieure,45.1860,5.7360,0.9,Mairie 38000 Grenoble
+a.pdf,38-2022-03-03-0004,2022/1,GRENOBLE,GRENOBLE,Carrefour sans adresse,1,voie_publique,,,,
+b.pdf,38-2026-11-24-00031,2019/2,CORENC,CORENC,Mairie,3,voie_publique,45.2180,5.7580,0.7,Mairie 38700 Corenc

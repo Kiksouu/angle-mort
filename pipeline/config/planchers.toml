@@ -1,0 +1,6 @@
+# En dessous de ces comptes, les données sont forcément incomplètes et rien n'est publié.
+# Relevé du 2026-12-21 : 1203 caméras, 35 712 tronçons, 25 666 bâtiments.
+cameras = 800
+zones = 800
+troncons = 25000
+batiments = 18000

@@ -1,0 +1,82 @@
+// Épreuve sur un vrai paquet : PAQUET=chemin/vers/version npx vitest run --config outils/vitest.config.ts
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { distance } from "../src/geo";
+import { calculer, ErreurTrajet } from "../src/itineraire";
+import type { LonLat, Paquet } from "../src/paquet";
+import { plusProcheLibre } from "../src/placer";
+import { dansLaVille, preparer } from "../src/ville";
+import { morceauxFilmes } from "../src/zones";
+
+const lire = (f: string) => JSON.parse(readFileSync(`${process.env.PAQUET}/${f}`, "utf8"));
+const paquet = {
+  manifest: lire("manifest.json"), cameras: lire("cameras.geojson"), zones: lire("zones.geojson"),
+  reseau: lire("reseau.json"), nonCouvertes: lire("non_couvertes.geojson"), contour: lire("contour.geojson"), lieux: [],
+} as Paquet;
+const ville = preparer(paquet);
+const JOURNAL = "outils/reel.log";
+writeFileSync(JOURNAL, "");
+const noter = (...x: unknown[]) => appendFileSync(JOURNAL, x.join(" ") + "\n");
+const longueur = (t: LonLat[]) => t.slice(1).reduce((s, q, i) => s + distance(t[i], q), 0);
+
+let graine = 7;
+const hasard = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
+const carrefour = (): LonLat => {
+  const lieu = paquet.reseau.noeuds[Math.floor(hasard() * paquet.reseau.noeuds.length)].slice(1) as LonLat;
+  return dansLaVille(ville, lieu) ? lieu : carrefour();
+};
+
+test("200 trajets : jamais plus filmés en allant vers discret, tracés fidèles", () => {
+  let gagne = 0;
+  let lent = 0;
+  for (let i = 0; i < 200; i++) {
+    const [a, b] = [carrefour(), carrefour()];
+    const trajets = [0, 0.2, 0.4, 0.6, 0.8, 1].map((d) => {
+      const debut = performance.now();
+      const t = calculer(ville, a, b, d);
+      lent = Math.max(lent, performance.now() - debut);
+      return t;
+    });
+    for (let k = 1; k < trajets.length; k++) {
+      expect(trajets[k].filmeM).toBeLessThanOrEqual(trajets[k - 1].filmeM + 1e-6);
+      expect(trajets[k].longueurM).toBeGreaterThanOrEqual(trajets[k - 1].longueurM - 1e-6);
+    }
+    for (const t of trajets) expect(Math.abs(longueur(t.trace) - t.longueurM)).toBeLessThan(2 + 0.01 * t.longueurM);
+    const violet = morceauxFilmes(ville.zones, trajets[5].trace).reduce((s, m) => s + longueur(m), 0);
+    expect(Math.abs(violet - trajets[5].filmeM)).toBeLessThan(25 + 0.15 * trajets[5].filmeM);
+    gagne += trajets[0].filmeM ? 1 - trajets[5].filmeM / trajets[0].filmeM : 0;
+  }
+  noter("trajet le plus lent (ms)", Math.round(lent), "| filmé évité en moyenne", Math.round(gagne / 2), "%");
+  const [vh, campus]: LonLat[] = [[5.7247, 45.1885], [5.768, 45.1925]];
+  for (const d of [0, 0.5, 1]) {
+    const t = calculer(ville, vh, campus, d);
+    noter("Victor-Hugo → campus", d, Math.round(t.longueurM), "m,", Math.round(t.filmeM), "m filmés,", t.minutes, "min");
+  }
+}, 600_000);
+
+test("« Où me placer » depuis 200 caméras : toujours un point vraiment libre", () => {
+  let lent = 0;
+  let total = 0;
+  let sans = 0;
+  let dehors = 0;
+  let hors = 0;
+  const cameras = paquet.cameras.features.filter((_, i) => i % 6 === 0);
+  for (const { geometry } of cameras) {
+    const debut = performance.now();
+    const r = plusProcheLibre(ville, geometry.coordinates as LonLat);
+    lent = Math.max(lent, performance.now() - debut);
+    if (!dansLaVille(ville, geometry.coordinates as LonLat)) { dehors++; continue; }
+    if (!r) { sans++; continue; }
+    total += r.distanceM;
+    expect(ville.zones.en(r.point)).toEqual([]);
+    try {
+      const t = calculer(ville, geometry.coordinates as LonLat, r.point, 1);
+      expect(distance(t.trace.at(-1)!, r.point)).toBeLessThan(1);
+    } catch (e) {
+      // Un point libre sans rue à moins de 150 m : rare, et l'app le dit.
+      if (!(e instanceof ErreurTrajet) || e.raison === "identiques") throw e;
+      hors++;
+    }
+  }
+  noter("placer : le plus lent (ms)", Math.round(lent), "| distance moyenne", Math.round(total / cameras.length), "m | sans réponse", sans, "| caméra hors contour", dehors, "| point sans rue", hors);
+}, 600_000);

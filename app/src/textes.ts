@@ -1,0 +1,117 @@
+// Toutes les phrases qui dépendent des données.
+import type { ErreurPaquet, Camera, Zone } from "./paquet";
+import type { ErreurTrajet, Trajet } from "./itineraire";
+import type { HorsChamp } from "./placer";
+import type { EtatPosition, PositionConnue } from "./position";
+
+export const PRECISION_CORRECTE_M = 50;
+
+export const HORS_VILLE = "Tu es en dehors de Grenoble et Saint-Martin-d'Hères.";
+export const HORS_VILLE_DETAIL = "Les caméras n'y sont pas relevées, donc l'app ne peut rien dire ici.";
+export const AUCUN_ESPACE = "Aucun endroit public hors champ à proximité.";
+
+export const TRAJET_IMPOSSIBLE: Record<ErreurTrajet["raison"], string> = {
+  depart: "Le départ est hors de la zone relevée, ou trop loin d'une rue.",
+  arrivee: "L'arrivée est hors de la zone relevée, ou trop loin d'une rue.",
+  identiques: "Tu y es déjà.",
+  sans_chemin: "Aucun chemin à pied trouvé entre ces deux points.",
+};
+
+export const PAQUET_ILLISIBLE: Record<ErreurPaquet["raison"], string> = {
+  reseau: "Les caméras n'ont pas pu être chargées. Vérifie ta connexion.",
+  format: "Les données ont changé de format. Recharge la page pour mettre l'app à jour.",
+  incomplet: "Les données reçues sont incomplètes. Réessaie dans quelques minutes.",
+};
+
+export function position(e: EtatPosition): string | null {
+  if (e.etat === "ok") {
+    return e.precisionM > PRECISION_CORRECTE_M ? `Position imprécise, à ${e.precisionM} m près.` : null;
+  }
+  return `Position ${e.etat === "refusee" ? "refusée" : "introuvable"}. Touche la carte pour choisir un point.`;
+}
+
+/** Quand la carte ne sert pas à choisir un point : dire quoi faire à la place. */
+export const positionIndisponible = ({ etat }: Exclude<EtatPosition, PositionConnue>): string =>
+  etat === "refusee"
+    ? "Position refusée. Autorise-la dans les réglages du navigateur."
+    : "Position introuvable. Réessaie à ciel ouvert.";
+
+export function horsChamp({ distanceM, confiance, declaree, incertain }: HorsChamp) {
+  return {
+    titre: incertain ? "Une zone filmée est toute proche" : distanceM < 1 ? "Tu es hors champ" : `Hors champ à ${Math.round(distanceM)} m`,
+    sous: incertain
+      ? "Ta position n'est pas assez précise pour trancher : vérifie sur la carte que tu es hors du rose."
+      : "Aucune caméra connue ne voit ce point.",
+    confiance: `Confiance ${confiance}`,
+    detail: declaree
+      ? "Une caméra déclarée en préfecture se trouve dans ce secteur, à un endroit que l'on ne connaît pas."
+      : "Une caméra privée non relevée reste possible.",
+  };
+}
+
+export function comparaison(trajet: Trajet, rapide: Trajet): string {
+  const evite = Math.round(rapide.filmeM) - Math.round(trajet.filmeM);
+  const minutes = trajet.minutes - rapide.minutes;
+  if (evite <= 0 && minutes <= 0) return "C'est aussi le trajet le plus rapide.";
+  const prix = minutes > 0 ? `pour ${minutes} min de plus` : "sans perdre de temps";
+  return `${evite} m filmés de moins que le trajet rapide, ${prix}.`;
+}
+
+const TYPES: Record<Camera["type"], string> = {
+  fixe: "Caméra fixe",
+  dome: "Caméra dôme",
+  rotative: "Caméra rotative",
+  panoramique: "Caméra panoramique",
+  inconnu: "Caméra de type inconnu",
+};
+export const typeCamera = (c: Camera): string => TYPES[c.type];
+
+const SOURCES: Record<Camera["source"], string> = {
+  osm: "Relevée dans OpenStreetMap",
+  raa: "Déclarée en préfecture",
+  communaute: "Ajoutée par un utilisateur",
+};
+export const source = (c: Camera): string => SOURCES[c.source];
+
+export const doute = (c: Camera): string | null =>
+  c.exterieur_sur ? null : "Peut-être à l'intérieur : la fiche OpenStreetMap ne le dit pas.";
+
+export function origine(c: Camera, z: Zone | null, calibre: boolean): { titre: string; texte: string } {
+  if (!z) {
+    return {
+      titre: "Emplacement approximatif",
+      texte: "On sait qu'une caméra est déclarée dans ce secteur, pas où elle est posée. Aucune zone n'est tracée.",
+    };
+  }
+  const reserve = calibre ? "" : " Ces valeurs sont estimées.";
+  if (z.confiance === "modele" || z.confiance === "modele_et_direction") {
+    const vue = z.angle_deg === null ? "elle peut voir tout autour" : `angle de ${z.angle_deg}°`;
+    return { titre: "Zone d'après le modèle", texte: `Modèle de caméra connu : ${vue}, portée de ${z.portee_m} m.${reserve}` };
+  }
+  if (z.confiance === "type_et_direction") {
+    const texte = `Elle regarde à ${Math.round(c.direction!)}°, avec un angle de ${z.angle_deg}° et une portée de ${z.portee_m} m.${reserve}`;
+    return { titre: "Zone calculée", texte };
+  }
+  const pourquoi =
+    c.type === "fixe" && c.direction !== null
+      ? "La direction relevée est face à un mur, donc sans doute fausse."
+      : "On ne sait pas vers où elle regarde.";
+  return { titre: "Zone prudente", texte: `${pourquoi} L'app compte ${z.portee_m} m tout autour, par sécurité.${reserve}` };
+}
+
+export function details(c: Camera): [string, string][] {
+  return [
+    ["Direction", c.direction === null ? "inconnue" : `${Math.round(c.direction)}°`],
+    ["Support", c.support ?? "non renseigné"],
+    ["Opérateur", c.operateur ?? "non renseigné"],
+  ];
+}
+
+export function duree(minutes: number): string {
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
+export const metres = (m: number): string => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
+
+export const dateDonnees = (iso: string): string =>
+  new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });

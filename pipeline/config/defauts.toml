@@ -1,0 +1,13 @@
+# Valeurs provisoires, NON CALIBRÉES : à remplacer d'après les fiches techniques des fabricants.
+calibre = false
+marge_prudente_m = 10
+
+[angle_deg]
+fixe = 70
+
+[portee_m]
+fixe = 35
+dome = 30
+rotative = 40
+panoramique = 20
+inconnu = 30

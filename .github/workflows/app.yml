@@ -1,0 +1,46 @@
+name: App
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Même groupe que le paquet nocturne : les deux écrivent sur gh-pages, jamais en même temps.
+concurrency:
+  group: publication
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci && npm test && npm run build
+        working-directory: app
+
+      - run: bash tools/restaurer-site.sh
+
+      # Remplace l'app et garde les données du paquet nocturne.
+      - run: |
+          find dist -mindepth 1 -maxdepth 1 ! -name paquet -exec rm -r {} +
+          cp -r app/dist/. dist/
+
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: dist
+          force_orphan: true
+          # Sans ces lignes, le commit porterait le nom du compte.
+          user_name: angle-mort
+          user_email: angle-mort@localhost

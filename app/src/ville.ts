@@ -1,0 +1,44 @@
+// Le paquet et ce qu'on en prépare une fois pour toutes.
+import { EspaceLibre } from "./bords";
+import { versXY, type XY } from "./geo";
+import { construireGraphe, type Graphe } from "./graphe";
+import type { Camera, LonLat, Paquet, Zone } from "./paquet";
+import { dansPolygone, IndexZones } from "./zones";
+
+export interface FicheCamera {
+  camera: Camera;
+  point: LonLat;
+  /** null : implantation déclarée dont on ne connaît pas l'emplacement exact. */
+  zone: Zone | null;
+}
+
+export interface Ville {
+  paquet: Paquet;
+  graphe: Graphe;
+  zones: IndexZones;
+  libres: EspaceLibre;
+  fiches: Map<string, FicheCamera>;
+  releve: XY[][][];
+}
+
+export function preparer(paquet: Paquet): Ville {
+  const zones = new Map(paquet.zones.features.map((f) => [f.properties.id, f.properties]));
+  const fiches = new Map(
+    paquet.cameras.features.map((f) => [
+      f.properties.id,
+      { camera: f.properties, point: f.geometry.coordinates as LonLat, zone: zones.get(f.properties.id) ?? null },
+    ]),
+  );
+  return {
+    paquet,
+    graphe: construireGraphe(paquet.reseau),
+    zones: new IndexZones(paquet.zones),
+    libres: new EspaceLibre(paquet.nonCouvertes),
+    fiches,
+    releve: paquet.contour.features.map((f) => f.geometry.coordinates.map((anneau) => anneau.map((c) => versXY(c as LonLat)))),
+  };
+}
+
+/** Au-delà, les caméras n'ont pas toutes été relevées : l'app ne peut rien affirmer. */
+export const dansLaVille = (ville: Ville, lieu: LonLat): boolean =>
+  ville.releve.some((polygone) => dansPolygone(versXY(lieu), polygone));

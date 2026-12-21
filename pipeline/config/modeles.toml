@@ -1,0 +1,11 @@
+# Catalogue des modèles, à remplir d'après les fiches techniques publiées par les fabricants.
+# Un modèle par section :
+#
+# [identifiant]
+# fabricant = "..."
+# reference = "..."
+# type = "fixe"            # fixe, dome, rotative ou panoramique
+# angle_min_deg = 30       # focale la plus longue
+# angle_max_deg = 95       # focale la plus courte
+# pivote = false
+# portee_m = 50

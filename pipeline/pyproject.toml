@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anglemort"
+version = "0.1.0"
+description = "Pipeline de données d'Angle Mort : caméras, zones de vision et réseau piéton"
+requires-python = ">=3.12"
+dependencies = ["shapely>=2.0", "pyproj>=3.6", "osmnx>=2.0", "requests>=2.32"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["anglemort"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

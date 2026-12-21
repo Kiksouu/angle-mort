@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#FF48B0">
+<meta name="description" content="Les caméras de Grenoble et Saint-Martin-d'Hères, et comment les éviter à pied.">
+<title>Angle Mort</title>
+<link rel="icon" href="icones/192.png" type="image/png">
+<link rel="apple-touch-icon" href="icones/180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Angle Mort">
+</head>
+<body class="sans-carte">
+<div id="carte" role="region" aria-label="Carte des caméras de Grenoble et Saint-Martin-d'Hères"></div>
+
+<header class="bar">
+  <h1 class="logo" aria-label="Angle Mort"><span class="contre" aria-hidden="true">ANGLE<br>MORT</span><span class="encre" aria-hidden="true">ANGLE<br>MORT</span></h1>
+  <p class="compteur" id="compteur" hidden><b class="num" id="total"></b>caméras relevées <br>Grenoble · SMH</p>
+</header>
+
+<div class="haut" id="haut">
+  <button class="recherche" id="chercher"><svg class="ico" aria-hidden="true"><use href="icons.svg#recherche"/></svg><span>Où vas-tu ?</span></button>
+  <div class="pastilles" role="toolbar" aria-label="Modes">
+    <button class="pastille" id="mode-itineraire" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="icons.svg#itineraire"/></svg>Itinéraire</button>
+    <button class="pastille" id="mode-placer" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="icons.svg#hors-champ"/></svg>Où me placer</button>
+    <button class="pastille" id="calcul" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="icons.svg#calcul"/></svg>Calcul</button>
+  </div>
+</div>
+
+<div class="outils">
+  <button class="rond" id="vue3d" aria-pressed="false" aria-label="Vue 3D"><svg class="ico" aria-hidden="true"><use href="icons.svg#vue-3d"/></svg></button>
+  <button class="rond" id="ma-position" aria-label="Ma position"><svg class="ico" aria-hidden="true"><use href="icons.svg#localiser"/></svg></button>
+</div>
+
+<p class="avis" id="avis" role="status" hidden></p>
+
+<main class="feuille" id="feuille">
+  <div class="poignee" aria-hidden="true"></div>
+
+  <section class="vue" id="vue-accueil">
+    <h2 id="accueil-titre" tabindex="-1">Qui filme ici ?</h2>
+    <p class="sous" id="accueil-sous">Touche une caméra ou sa zone pour savoir ce qu'elle voit.</p>
+    <div class="chiffres" id="accueil-chiffres" hidden>
+      <div class="chiffre"><b class="num" id="proches"></b>caméras à 100 m</div>
+      <div class="chiffre"><b id="filme"></b>filmé ici</div>
+    </div>
+    <div class="trames suite" aria-label="Légende des zones">
+      <div class="trame"><i class="t-connu"></i>direction connue</div>
+      <div class="trame"><i class="t-modele"></i>d'après le modèle de caméra</div>
+      <div class="trame"><i class="t-prudent"></i>direction inconnue, zone prudente</div>
+    </div>
+    <p class="donnees" id="donnees"></p>
+    <p class="donnees" id="fond" role="status" hidden>Le fond de carte répond mal. Les caméras et les trajets marchent quand même.</p>
+  </section>
+
+  <section class="vue" id="vue-recherche" hidden>
+    <div class="entete">
+      <div><h2 id="recherche-titre" tabindex="-1"></h2><p class="sous" id="recherche-sous">La recherche reste sur ton téléphone.</p></div>
+      <button class="rond" data-fermer aria-label="Fermer la recherche"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
+    </div>
+    <input class="saisie" id="saisie" type="search" placeholder="Rue, place ou parc" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-labelledby="recherche-titre">
+    <div class="rangee">
+      <button class="bouton contour" id="choisir-position">Ma position</button>
+      <button class="bouton contour" id="choisir-carte">Sur la carte</button>
+    </div>
+    <ul class="lieux" id="lieux" aria-label="Lieux trouvés"></ul>
+    <p class="aide" id="recherche-vide" role="status" hidden>Aucune rue ni place de ce nom. Cherche sans le numéro, ou choisis sur la carte.</p>
+  </section>
+
+  <section class="vue" id="vue-attente" hidden>
+    <div class="entete">
+      <div><h2 id="attente-titre" tabindex="-1">Je cherche ta position…</h2><p class="sous">Autorise-la si ton téléphone le demande. Elle ne quitte pas l'app.</p></div>
+      <button class="rond" data-fermer aria-label="Annuler"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
+    </div>
+    <button class="bouton contour suite" id="attente-carte">Sur la carte</button>
+  </section>
+
+  <section class="vue" id="vue-choix" hidden>
+    <div class="entete">
+      <div><h2 id="choix-titre" tabindex="-1">Touche la carte</h2><p class="sous" id="choix-sous"></p></div>
+      <button class="rond" data-fermer aria-label="Annuler le choix"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
+    </div>
+  </section>
+
+  <section class="vue" id="vue-itineraire" hidden>
+    <h2 class="sr" id="itineraire-titre" tabindex="-1">Itinéraire</h2>
+    <div class="entete">
+      <div class="bouts">
+        <button class="bout" id="bout-depart">Départ <b id="nom-depart"></b></button>
+        <button class="bout" id="bout-arrivee">Arrivée <b id="nom-arrivee"></b></button>
+      </div>
+      <button class="rond" data-fermer aria-label="Fermer l'itinéraire"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
+    </div>
+    <p class="message" id="trajet-erreur" role="alert" hidden></p>
+    <div id="trajet-resultat">
+      <div class="chiffres" aria-live="polite">
+        <div class="chiffre"><b class="num" id="t-duree"></b><span id="t-longueur"></span></div>
+        <div class="chiffre"><b class="num rose" id="t-filme"></b>filmés</div>
+        <div class="chiffre"><b class="num" id="t-cameras"></b>caméras croisées</div>
+      </div>
+      <label class="curseur">Rapide<input type="range" min="0" max="100" step="10" value="50" id="discretion" aria-label="Du plus rapide au plus discret">Discret</label>
+      <p class="aide" id="t-comparaison"></p>
+      <p class="aide" id="t-imprecis" hidden></p>
+    </div>
+  </section>
+
+  <section class="vue" id="vue-placer" hidden>
+    <div class="entete">
+      <div aria-live="polite"><h2 id="placer-titre" tabindex="-1"></h2><p class="sous" id="placer-sous"></p></div>
+      <button class="rond" data-fermer aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
+    </div>
+    <div class="origine" id="placer-confiance"><strong></strong><span></span></div>
+    <div class="rangee">
+      <button class="bouton contour" id="placer-ailleurs">Ailleurs</button>
+      <button class="bouton bleu" id="placer-aller">Y aller</button>
+    </div>
+  </section>
+
+  <section class="vue" id="vue-fiche" hidden>
+    <div class="entete">
+      <div class="fiche-type"><svg class="ico" aria-hidden="true"><use id="fiche-icone" href="icons.svg#cam-fixe"/></svg></div>
+      <div><h2 id="fiche-titre" tabindex="-1"></h2><p class="sous" id="fiche-sous"></p></div>
+      <button class="rond" data-fermer aria-label="Fermer la fiche"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
+    </div>
+    <p class="doute" id="fiche-doute" hidden></p>
+    <div class="origine" id="fiche-origine"><strong></strong><span></span></div>
+    <dl class="details" id="fiche-details"></dl>
+  </section>
+</main>
+
+<section class="panne" id="panne" role="status">
+  <h2 id="panne-titre">Chargement…</h2>
+  <p id="panne-texte">Les caméras arrivent.</p>
+  <button class="bouton" id="reessayer" hidden>Réessayer</button>
+</section>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

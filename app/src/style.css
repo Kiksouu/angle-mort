@@ -1,0 +1,228 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/polices/bricolage-grotesque-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/polices/bricolage-grotesque-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* Encres riso */
+  --rose: #FF48B0;        /* tout ce qui filme */
+  --bleu: #006CAD;        /* actions : bleu riso assombri pour 5:1 avec le papier */
+  --bleu-ville: #0078BF;  /* encre de la carte, sans texte dessus */
+  --papier: #F3F2EC;      /* le support */
+  --nuit: #1C1B33;        /* le texte */
+  --violet: #6B3FA0;      /* surimpression rose + bleu : trajet filmé */
+  --nuit-doux: #45445E;   /* texte secondaire sur papier, contraste 8:1 */
+  --papier-ombre: #E4E2D7;
+  /* La ville, en bleu sur papier */
+  --bleu-clair: #5AA3D3;
+  --batiment: #DBE6E7;
+  --batiment-trait: #9CC3DE;
+  --batiment-3d: #E1EAEB;
+  --trait: 2px;
+  --pastille: 999px;
+  --display: "Bricolage Grotesque", system-ui, sans-serif;
+  --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; }
+body { font-family: var(--ui); color: var(--nuit); background: var(--papier); -webkit-tap-highlight-color: transparent; }
+::selection { background: var(--rose); color: var(--nuit); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--bleu); outline-offset: 2px; }
+/* Les titres reçoivent le focus pour les lecteurs d'écran, pas pour être manipulés. */
+[tabindex="-1"]:focus-visible { outline: none; }
+.ico { width: 22px; height: 22px; flex: none; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+#carte { position: absolute; inset: 0; }
+.maplibregl-ctrl-attrib { font-size: 10px; }
+
+/* Barre rose */
+.bar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 4;
+  background: var(--rose);
+  padding: calc(12px + env(safe-area-inset-top)) 14px 12px 16px;
+  display: flex; align-items: flex-end; gap: 12px;
+}
+.logo { position: relative; font-family: var(--display); font-weight: 800; font-size: 38px; line-height: .86; letter-spacing: -.035em; }
+.logo .contre { position: absolute; left: .08em; top: .053em; color: var(--bleu); mix-blend-mode: multiply; }
+.logo .encre { position: relative; }
+.compteur { margin-left: auto; text-align: right; font-size: 12px; font-weight: 700; line-height: 1.25; }
+.compteur b { display: block; font-family: var(--display); font-size: 28px; line-height: 1; letter-spacing: -.02em; }
+.bar .rond { align-self: center; }
+
+.rond {
+  width: 44px; height: 44px; border-radius: 50%; border: var(--trait) solid var(--nuit);
+  background: var(--papier); display: grid; place-items: center;
+}
+.rond[aria-pressed="true"] { background: var(--bleu); border-color: var(--bleu); color: var(--papier); }
+.rond.encre { background: var(--nuit); color: var(--papier); }
+
+/* Recherche et pastilles */
+.haut { position: absolute; z-index: 3; left: 12px; right: 12px; top: calc(104px + env(safe-area-inset-top)); display: grid; gap: 10px; }
+.recherche {
+  height: 48px; border-radius: var(--pastille); border: var(--trait) solid var(--nuit); background: var(--papier);
+  display: flex; align-items: center; gap: 10px; padding: 0 16px; font-weight: 600; font-size: 16px; text-align: left;
+}
+.recherche span { color: var(--nuit-doux); }
+.pastilles { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.pastille {
+  height: 38px; padding: 0 14px 0 10px; border-radius: var(--pastille); border: var(--trait) solid var(--nuit);
+  background: var(--papier); font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.pastille .ico { width: 18px; height: 18px; }
+.pastille[aria-pressed="true"] { background: var(--bleu); border-color: var(--bleu); color: var(--papier); }
+
+.outils { position: absolute; z-index: 3; right: 12px; display: grid; gap: 10px; bottom: calc(var(--feuille, 168px) + 16px); transition: bottom .45s var(--ease), opacity .25s ease; }
+/* Feuille du bas */
+.feuille {
+  position: absolute; z-index: 5; left: 0; right: 0; bottom: 0;
+  background: var(--papier); border: 3px solid var(--nuit); border-bottom: 0; border-radius: 22px 22px 0 0;
+  padding: 8px 18px calc(16px + env(safe-area-inset-bottom));
+  max-height: 52%; overflow-y: auto; overscroll-behavior: contain; transition: transform .45s var(--ease);
+}
+.poignee { width: 44px; height: 5px; border-radius: 3px; background: var(--nuit); opacity: .3; margin: 0 auto 10px; }
+.vue h2 { font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1.05; letter-spacing: -.02em; }
+.vue .sous { font-size: 14px; font-weight: 600; color: var(--nuit-doux); margin-top: 4px; }
+.entete { display: flex; align-items: flex-start; gap: 12px; }
+.entete .rond { margin-left: auto; width: 40px; height: 40px; flex: none; }
+
+.chiffres { display: flex; gap: 20px; margin: 14px 0; }
+.chiffre { font-size: 12px; font-weight: 600; color: var(--nuit-doux); }
+.chiffre b { display: block; font-family: var(--display); font-size: 26px; font-weight: 800; color: var(--nuit); letter-spacing: -.02em; }
+.chiffre b.rose { color: var(--rose); -webkit-text-stroke: 1px var(--nuit); paint-order: stroke fill; }
+
+.trames { display: grid; gap: 6px; font-size: 13px; font-weight: 700; margin-top: 6px; }
+.trame { display: flex; align-items: center; gap: 10px; }
+.trame i { width: 34px; height: 16px; border: 1.5px solid var(--nuit); border-radius: 4px; flex: none; }
+.t-connu { background: var(--rose); }
+/* La légende reprend l'encodage de la carte : trame posée sur un fond rose translucide. */
+.t-modele { background: radial-gradient(var(--rose) 42%, transparent 47%) 0 0 / 5px 5px, rgba(255, 72, 176, .2); }
+.t-prudent { background: radial-gradient(var(--rose) 32%, transparent 37%) 0 0 / 9px 9px, rgba(255, 72, 176, .16); }
+
+.bouton {
+  height: 52px; border-radius: var(--pastille); border: 0; background: var(--nuit); color: var(--papier);
+  font-family: var(--display); font-weight: 800; font-size: 19px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+}
+.bouton.bleu { background: var(--bleu); }
+.bouton.contour { background: transparent; color: var(--nuit); border: var(--trait) solid var(--nuit); }
+.bouton:disabled { background: var(--papier-ombre); color: var(--nuit-doux); cursor: not-allowed; }
+
+.curseur { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; margin: 4px 0 14px; }
+.curseur input { flex: 1; accent-color: var(--bleu); height: 30px; }
+
+/* Fiche caméra */
+.fiche-type { width: 52px; height: 52px; border-radius: 14px; background: var(--rose); border: var(--trait) solid var(--nuit); display: grid; place-items: center; flex: none; }
+.fiche-type .ico { width: 30px; height: 30px; }
+.origine { margin: 14px 0; padding: 12px 14px; border: var(--trait) solid var(--nuit); border-radius: 14px; font-size: 14px; line-height: 1.4; }
+.origine strong { display: block; font-family: var(--display); font-size: 16px; margin-bottom: 2px; }
+.details { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; margin-bottom: 14px; }
+.details dt { font-weight: 700; }
+.details dd { color: var(--nuit-doux); }
+.aide { font-size: 13px; font-weight: 600; color: var(--nuit-doux); margin-top: 8px; display: flex; gap: 8px; align-items: center; }
+.aide.alerte { color: var(--nuit); }
+.aide.alerte::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--rose); border: 1.5px solid var(--nuit); flex: none; }
+/* Mode itinéraire : le trajet se soulève, le reste s'estompe (géré côté carte). */
+@media (prefers-reduced-motion: reduce) {
+  .feuille, .outils { transition: none; }
+  [aria-busy="true"] { animation: none; background: var(--rose); }
+}
+@media (min-width: 720px) {
+  .feuille { left: 16px; right: auto; width: 400px; bottom: 16px; border: 3px solid var(--nuit); border-radius: 22px; }
+  .haut { right: auto; width: 400px; }
+  .outils { bottom: 48px; }
+}
+
+/* Téléphone couché : la feuille passe sur le côté, la barre s'aplatit. */
+@media (max-height: 500px) and (min-width: 560px) {
+  .bar { padding: calc(6px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 6px calc(16px + env(safe-area-inset-left)); align-items: center; }
+  .logo { font-size: 20px; }
+  .compteur { display: flex; align-items: baseline; gap: 6px; }
+  .compteur br { display: none; }
+  .maplibregl-ctrl-bottom-right { max-width: calc(100% - 345px - env(safe-area-inset-left)); }
+  .compteur b { font-size: 20px; }
+  .feuille {
+    left: calc(8px + env(safe-area-inset-left)); right: auto; bottom: 0; width: 320px;
+    max-height: calc(100% - 58px - env(safe-area-inset-top)); border: 3px solid var(--nuit); border-bottom: 0; border-radius: 18px 18px 0 0;
+  }
+  .haut { left: calc(340px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); width: auto; top: calc(58px + env(safe-area-inset-top)); gap: 6px; }
+  .recherche { height: 40px; }
+  .outils { bottom: 40px; right: calc(12px + env(safe-area-inset-right)); grid-auto-flow: column; }
+}
+
+/* Feuille haute : les boutons flottants s'effacent au lieu de monter sur la recherche. */
+body.sans-outils .outils, body.sans-3d #vue3d { display: none; }
+
+[aria-busy="true"] { animation: attend 1s ease-in-out infinite alternate; }
+@keyframes attend { to { background: var(--rose); } }
+
+.avis {
+  position: absolute; z-index: 6; left: 12px; right: 12px; top: calc(210px + env(safe-area-inset-top)); max-width: 400px; padding: 12px 16px;
+  font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--papier); background: var(--nuit); border-radius: 14px;
+}
+@media (max-height: 500px) and (min-width: 560px) { .avis { left: auto; top: auto; bottom: 96px; } }
+
+/* Mentions des sources : toujours lisibles, au-dessus de la feuille. */
+@media (max-width: 719px) and (min-height: 501px), (max-width: 559px) {
+  #carte .maplibregl-ctrl-bottom-right { left: 0; right: auto; bottom: var(--feuille, 168px); max-width: calc(100% - 66px); }
+  #carte .maplibregl-ctrl-bottom-right .maplibregl-ctrl { float: left; margin: 0 0 8px 10px; }
+}
+
+/* Pendant la recherche, la feuille occupe ce que le clavier laisse libre : les résultats restent visibles. */
+@media (max-width: 719px), (max-height: 500px) {
+  body.cherche .feuille {
+    position: fixed; left: 0; right: 0; width: auto; bottom: auto; top: var(--decalage, 0); height: var(--visible, 100%); max-height: none;
+    padding-top: calc(14px + env(safe-area-inset-top)); border: 0; border-radius: 0;
+  }
+  body.cherche .poignee { display: none; }
+}
+
+/* Recherche */
+.saisie {
+  width: 100%; height: 50px; margin: 12px 0 8px; padding: 0 16px; font: inherit; font-size: 16px; font-weight: 600;
+  color: var(--nuit); background: var(--papier); border: var(--trait) solid var(--nuit); border-radius: var(--pastille);
+}
+.saisie::placeholder { color: var(--nuit-doux); opacity: 1; }
+.lieux { list-style: none; margin-top: 8px; }
+.lieux button {
+  width: 100%; min-height: 46px; padding: 8px 4px; text-align: left; font-weight: 700; font-size: 16px;
+  background: none; border: 0; border-bottom: 1.5px solid var(--papier-ombre);
+}
+.lieux button:hover { background: var(--papier-ombre); }
+.rangee { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 14px; }
+.rangee .bouton { font-size: 16px; height: 48px; }
+
+/* Trajet */
+.bouts { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.bout {
+  display: grid; grid-template-columns: 62px 1fr; align-items: baseline; min-height: 40px; padding: 6px 12px; text-align: left;
+  background: none; border: var(--trait) solid var(--nuit); border-radius: 14px; font-size: 13px; font-weight: 600; color: var(--nuit-doux);
+}
+.bout b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; color: var(--nuit); }
+.message { margin: 14px 0; font-weight: 700; }
+.suite { margin-top: 14px; }
+.donnees { margin-top: 12px; font-size: 12px; line-height: 1.45; color: var(--nuit-doux); }
+.doute { margin: 14px 0 0; font-size: 14px; font-weight: 700; }
+
+/* Panne : pas de carte, pour ne pas laisser croire que rien ne filme. */
+.panne { position: absolute; inset: 0; z-index: 3; display: grid; align-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; background: var(--papier); }
+.panne h2 { font-family: var(--display); font-weight: 800; font-size: 28px; }
+.panne p { max-width: 34ch; line-height: 1.45; }
+.panne .bouton { max-width: 260px; }
+body.sans-carte .haut, body.sans-carte .outils, body.sans-carte .feuille { display: none; }
