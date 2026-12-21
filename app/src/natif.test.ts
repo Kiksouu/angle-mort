@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { geolocalisation } from "./natif";
+import { type Fenetre, geolocalisation } from "./natif";
 
 const tour = () => new Promise((r) => setTimeout(r));
 const LIEU = { coords: { longitude: 5.7, latitude: 45.2, accuracy: 9 } };
@@ -13,7 +13,7 @@ function telephone(refus?: string) {
     getCurrentPosition: async () => { if (refus) throw { code: refus }; return LIEU; },
   };
   const fenetre = { Capacitor: { isNativePlatform: () => true, Plugins: { Geolocation } } };
-  return { fenetre, arretes, envoyer: (p: unknown, e?: unknown) => suivre(p, e) };
+  return { fenetre: fenetre as unknown as Fenetre, arretes, envoyer: (p: unknown, e?: unknown) => suivre(p, e) };
 }
 
 test("dans un navigateur, on garde le GPS du navigateur", () => {

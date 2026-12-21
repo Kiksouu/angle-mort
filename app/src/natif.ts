@@ -25,7 +25,7 @@ export function geolocalisation(fenetre: Fenetre): Geolocation | undefined {
       const suivi = Promise.resolve(natif.watchPosition(options, (p, e) => (p ? ok(p) : ko?.(traduire(e)))));
       return suivis.push(suivi.catch((e) => void ko?.(traduire(e)))) - 1;
     },
-    clearWatch: (n) => void suivis[n]?.then((id) => id && natif.clearWatch({ id })),
+    clearWatch: (n) => void suivis[n]?.then((id) => (id ? natif.clearWatch({ id }) : undefined)),
     getCurrentPosition: (ok, ko, options = {}) => void natif.getCurrentPosition(options).then(ok, (e) => ko?.(traduire(e))),
   };
 }
