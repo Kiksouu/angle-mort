@@ -13,11 +13,12 @@ from shapely import MultiPolygon, Polygon
 from .geo import vers_wgs84
 from .modele import Camera
 from .ville import Noeud, Troncon
-from .vision import ParametresVision
+from .vision import Defauts, ParametresVision
 
 ATTRIBUTION = "© contributeurs OpenStreetMap, ODbL"
 # À augmenter quand l'app doit changer pour lire le paquet.
 FORMAT = 3
+ORIGINE_BATIMENTS = (5.6, 45.1)
 COMPTES = ("cameras", "zones", "troncons", "batiments")
 
 
@@ -67,8 +68,8 @@ def ecrire_paquet(
     non_couvertes: MultiPolygon,
     releve: Polygon | MultiPolygon,
     lieux: list[tuple[str, float, float]],
-    nb_batiments: int,
-    defauts_calibres: bool,
+    batiments: list[Polygon],
+    defauts: Defauts,
     planchers: dict[str, int],
     accepter_baisse: bool = False,
 ) -> Manifest:
@@ -105,8 +106,8 @@ def ecrire_paquet(
         cameras=len(visibles),
         zones=len(zones),
         troncons=len(troncons),
-        batiments=nb_batiments,
-        defauts_calibres=defauts_calibres,
+        batiments=len(batiments),
+        defauts_calibres=defauts.calibre,
         attribution=ATTRIBUTION,
         fichiers={nom: hashlib.sha256(o).hexdigest() for nom, o in octets.items()},
         octets=sum(map(len, octets.values())),
@@ -121,6 +122,8 @@ def ecrire_paquet(
     cible.mkdir(parents=True)
     for nom, contenu in octets.items():
         (cible / nom).write_bytes(contenu)
+    # À part : seul un membre connecté en a besoin, pour couper la vue des caméras ajoutées.
+    (cible / "batiments.json").write_text(json.dumps(_batiments(batiments, defauts), separators=(",", ":")), encoding="utf-8")
     texte = json.dumps(asdict(manifest), ensure_ascii=False, indent=2)
     (cible / "manifest.json").write_text(texte, encoding="utf-8")
     dernier.write_text(texte, encoding="utf-8")
@@ -132,6 +135,20 @@ def _relire(chemin: Path) -> Manifest:
     lu = json.loads(chemin.read_text(encoding="utf-8"))
     connus = {f.name for f in fields(Manifest)}
     return Manifest(**dict.fromkeys(COMPTES, 0) | {k: v for k, v in lu.items() if k in connus})
+
+
+def _batiments(emprises: list[Polygon], defauts: Defauts) -> dict:
+    return {
+        "defauts": {"angle_deg": defauts.angle_deg, "portee_m": defauts.portee_m, "marge_prudente_m": defauts.marge_prudente_m},
+        "origine": ORIGINE_BATIMENTS,
+        "emprises": [[_ecarts(a) for a in (e.exterior, *e.interiors)] for e in map(_wgs84, emprises)],
+    }
+
+
+def _ecarts(anneau) -> list[int]:
+    """Le premier point depuis l'origine, puis l'écart d'un point au suivant : trois fois plus court."""
+    points = np.rint((np.array(anneau.coords) - ORIGINE_BATIMENTS) * 1e6).astype(int)
+    return np.diff(points, axis=0, prepend=[[0, 0]]).ravel().tolist()
 
 
 def _wgs84(geom):

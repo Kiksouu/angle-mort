@@ -2,13 +2,13 @@ import hashlib
 import json
 
 import pytest
-from shapely import LineString, MultiPolygon, box
+from shapely import LineString, MultiPolygon, Polygon, box
 
 from anglemort.geo import vers_l93
 from anglemort.modele import Camera
 from anglemort.paquet import ErreurRegression, Manifest, ecrire_paquet, verifier_regression
 from anglemort.ville import Noeud, Troncon
-from anglemort.vision import ParametresVision
+from anglemort.vision import Defauts, ParametresVision
 
 X, Y = vers_l93(5.7275, 45.1905)
 
@@ -26,8 +26,8 @@ def petit_jeu(n=1, **remplace):
         releve=box(X - 500, Y - 500, X + 500, Y + 500),
         non_couvertes=MultiPolygon([box(X + 20, Y, X + 40, Y + 4)]),
         lieux=[("Rue Vicat", X, Y)],
-        nb_batiments=3,
-        defauts_calibres=False,
+        batiments=[Polygon([(X, Y + 20), (X + 10, Y + 20), (X + 10, Y + 30)], [[(X + 6, Y + 22), (X + 8, Y + 22), (X + 8, Y + 24)]])] * 3,
+        defauts=Defauts(False, {"fixe": 70}, {"fixe": 35, "dome": 30}, 10),
         planchers={},
     ) | remplace
 
@@ -59,6 +59,21 @@ def test_contour_du_releve_et_taille_du_telechargement(tmp_path):
     assert [f["geometry"]["type"] for f in contour["features"]] == ["Polygon", "Polygon"]
     assert m.octets == sum((tmp_path / "v" / nom).stat().st_size for nom in m.fichiers)
     assert m.format == 3
+
+
+def test_batiments_a_la_demande_pour_les_cameras_ajoutees(tmp_path):
+    m = ecrire_paquet(tmp_path, "v", **petit_jeu())
+    b = lire(tmp_path / "v" / "batiments.json")
+    assert b["defauts"] == {"angle_deg": {"fixe": 70}, "portee_m": {"fixe": 35, "dome": 30}, "marge_prudente_m": 10}
+    assert m.batiments == 3 and len(b["emprises"]) == 3
+    exterieur, trou = b["emprises"][0]
+    # Premier point depuis l'origine, puis des écarts, en millionièmes de degré.
+    lon, lat = b["origine"][0] + exterieur[0] / 1e6, b["origine"][1] + exterieur[1] / 1e6
+    x, y = vers_l93(lon, lat)
+    assert abs(x - X) < 0.2 and abs(y - (Y + 20)) < 0.2
+    assert sum(exterieur[2::2]) == 0 and sum(exterieur[3::2]) == 0  # l'anneau se referme
+    # Ni dans la liste ni dans la taille annoncée : la plupart des gens ne le téléchargent pas.
+    assert "batiments.json" not in m.fichiers
 
 
 def test_reseau_en_wgs84_avec_les_metres_filmes(tmp_path):

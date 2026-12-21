@@ -77,8 +77,8 @@ def construire(args: argparse.Namespace) -> None:
         non_couvertes=zones_non_couvertes(espace, union),
         releve=releve.simplify(1),
         lieux=lieux(troncons, places),
-        nb_batiments=len(emprises),
-        defauts_calibres=defauts.calibre,
+        batiments=opaques,
+        defauts=defauts,
         planchers=planchers,
         accepter_baisse=args.accepter_baisse,
     )

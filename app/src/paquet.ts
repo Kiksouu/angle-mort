@@ -50,6 +50,8 @@ export interface Paquet {
   lieux: [string, number, number][];
   /** Au-delà, les caméras ne sont pas toutes connues. */
   contour: FeatureCollection<Polygon>;
+  /** Zones des caméras ajoutées ou corrigées par les membres, absentes du paquet public. */
+  bords?: FeatureCollection<Polygon>;
 }
 
 const FORMAT = 3;

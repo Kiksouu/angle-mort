@@ -33,7 +33,7 @@ export function preparer(paquet: Paquet): Ville {
     paquet,
     graphe: construireGraphe(paquet.reseau),
     zones: new IndexZones(paquet.zones),
-    libres: new EspaceLibre(paquet.nonCouvertes),
+    libres: new EspaceLibre(paquet.nonCouvertes, paquet.bords),
     fiches,
     releve: paquet.contour.features.map((f) => f.geometry.coordinates.map((anneau) => anneau.map((c) => versXY(c as LonLat)))),
   };

@@ -50,7 +50,7 @@ function chercher(ville: Ville, lieu: LonLat): LonLat | null {
     const bon = candidats.find(
       ({ point, ecart, poly }) =>
         ecart <= rayon - RETRAIT_M && libres.ecartAuBord(point, RETRAIT_M) > RETRAIT_M - 0.1 &&
-        ville.zones.en(versLonLat(point), RETRAIT_M - 0.1).length === 0 && dansPolygone(point, libres.polygones[poly]),
+        ville.zones.en(versLonLat(point), RETRAIT_M - 0.1).length === 0 && (poly < 0 ? libres.polygones.some((p) => dansPolygone(point, p)) : dansPolygone(point, libres.polygones[poly])),
     );
     if (bon) return versLonLat(bon.point);
   }

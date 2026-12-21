@@ -7,7 +7,7 @@ const PAS = 25;
 export interface Bord {
   a: XY;
   b: XY;
-  /** Rang du polygone dans « polygones ». */
+  /** Rang du polygone dans « polygones », -1 pour un bord ajouté. */
   poly: number;
 }
 
@@ -15,15 +15,17 @@ export class EspaceLibre {
   readonly polygones: XY[][][];
   private grille = new Map<string, Bord[]>();
 
-  constructor(nonCouvertes: Paquet["nonCouvertes"]) {
-    this.polygones = nonCouvertes.features.map((f) =>
-      f.geometry.coordinates.map((anneau) => anneau.map((c) => versXY(c as LonLat))),
-    );
-    this.polygones.forEach((anneaux, poly) => {
+  constructor(nonCouvertes: Paquet["nonCouvertes"], ajoutes: Paquet["bords"] = undefined) {
+    const lire = (c: Paquet["nonCouvertes"]) =>
+      c.features.map((f) => f.geometry.coordinates.map((anneau) => anneau.map((p) => versXY(p as LonLat))));
+    const ranger = (anneaux: XY[][], poly: number) => {
       for (const anneau of anneaux) {
         for (let i = 1; i < anneau.length; i++) this.ranger({ a: anneau[i - 1], b: anneau[i], poly });
       }
-    });
+    };
+    this.polygones = lire(nonCouvertes);
+    this.polygones.forEach(ranger);
+    if (ajoutes) for (const anneaux of lire(ajoutes)) ranger(anneaux, -1);
   }
 
   /** Bords dont un point au moins est à moins de rayon, et quelques-uns un peu plus loin. */
