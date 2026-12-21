@@ -35,7 +35,13 @@ jobs:
       - run: bash tools/restaurer-site.sh
 
       # Un échec arrête le travail ici : le dernier bon paquet reste en ligne.
-      - run: python -m anglemort construire --sortie dist/paquet ${{ inputs.accepter_baisse && '--accepter-baisse' || '' }}
+      # Les serveurs OpenStreetMap saturent souvent : trois essais espacés, chacun reprend le cache du précédent.
+      - run: |
+          for essai in 1 2 3; do
+            python -m anglemort construire --sortie dist/paquet ${{ inputs.accepter_baisse && '--accepter-baisse' || '' }} && exit 0
+            [ "$essai" = 3 ] || sleep 600
+          done
+          exit 1
 
       - name: Garder les 7 dernières versions
         run: ls -d dist/paquet/*/ | sort | head -n -7 | xargs -r rm -r
