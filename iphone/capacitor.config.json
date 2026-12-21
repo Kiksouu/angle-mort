@@ -1,0 +1,10 @@
+{
+  "appId": "app.anglemort.carte",
+  "appName": "Angle Mort",
+  "webDir": "www",
+  "backgroundColor": "#F3F2EC",
+  "server": {
+    "url": "https://kiksouu.github.io/angle-mort/",
+    "errorPath": "erreur.html"
+  }
+}

@@ -1,4 +1,5 @@
 // Position du téléphone. Elle reste dans l'app, et une position trop vieille n'est plus une position.
+import { type Fenetre, geolocalisation } from "./natif";
 import type { LonLat } from "./paquet";
 
 export interface PositionConnue {
@@ -22,7 +23,7 @@ export class Gps {
 
   constructor(
     private prevenir: (e: EtatPosition) => void,
-    private geo: Geolocation | undefined = globalThis.navigator?.geolocation,
+    private geo: Geolocation | undefined = geolocalisation(globalThis as Fenetre),
   ) {}
 
   /** Demande la position au premier besoin seulement, et la rend dès qu'elle est connue. */
