@@ -18,6 +18,7 @@ export interface Correction {
   camera: string;
   type: TypeCamera | null;
   direction: number | null;
+  direction_inconnue: boolean;
   lon: number | null;
   lat: number | null;
   support: string | null;
@@ -48,12 +49,12 @@ export function fusionner(paquet: Paquet, c: Contributions, batiments: Batiments
     });
     aRecalculer.add(ajout.id);
   }
-  for (const { camera, lon, lat, ...champs } of c.corrections) {
+  for (const { camera, lon, lat, direction_inconnue, ...champs } of c.corrections) {
     const f = cameras.get(camera);
     if (!f) continue;
     const connus = Object.fromEntries(Object.entries(champs).filter(([, v]) => v !== null));
     const geometry: Point = lon !== null && lat !== null ? { type: "Point", coordinates: [lon, lat] } : f.geometry;
-    cameras.set(camera, { ...f, geometry, properties: { ...f.properties, ...connus } });
+    cameras.set(camera, { ...f, geometry, properties: { ...f.properties, ...connus, ...(direction_inconnue && { direction: null }) } });
     aRecalculer.add(camera);
   }
   for (const [id, statut] of Object.entries(c.statuts)) {

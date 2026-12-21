@@ -1,7 +1,7 @@
 // Trois membres se servent de l'app avec un serveur local, base vidée.
 // node outils/essai-membres.mjs <adresse de l'app> <dossier des captures>
 import { execFileSync } from "node:child_process";
-import { clic, erreurs, etre, fermerChrome, hotes, js, jusque, ouvrir, photo, texte, toucher, verifier, visible } from "./chrome.mjs";
+import { cdp, clic, erreurs, etre, fermerChrome, hotes, js, jusque, ouvrir, photo, texte, toucher, verifier, visible } from "./chrome.mjs";
 
 const sql = (r) => execFileSync("docker", ["exec", "-i", "supabase_db_angle-mort", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1"], { input: r, encoding: "utf8" }).trim();
 const remplir = (id, v) => js(`{ const c = document.getElementById("${id}"); c.value = ${JSON.stringify(v)}; c.dispatchEvent(new Event("input")); c.dispatchEvent(new Event("change")); }`);
@@ -18,6 +18,7 @@ const entrer = async (pseudo, code) => {
 const sortir = async () => { await clic("compte"); await clic("compte-sortir"); await jusque(visible("compte-formulaire"), "déconnexion"); };
 const total = () => js(`Number(document.getElementById("total").textContent.replace(/\\D/g, ""))`);
 
+const rpcDirect = async (statut) => sql(`insert into prive.etats (camera, statut, par_moderateur) select id, '${statut}', true from prive.cameras on conflict (camera) do update set statut = excluded.statut, par_moderateur = true`);
 const LIEU = [5.7300, 45.1868];
 sql(`delete from auth.users; truncate prive.invitations, prive.cameras, prive.etats, prive.votes, prive.propositions, prive.confirmations, prive.aimes, prive.commentaires, prive.signalements, prive.photos, prive.journal cascade;
   insert into prive.invitations (code, role, restantes) values ('code-ana', 'utilisateur', 1), ('code-bob', 'utilisateur', 1), ('code-chef', 'admin', 1);
@@ -100,6 +101,24 @@ try {
   await jusque(visible("vue-ajout"), "correction");
   await new Promise((r) => setTimeout(r, 1500));
   verifier((await texte("ajout-degres")) === "90°", "la correction part de l'état actuel");
+  // La feuille change de taille, on attend, on ne touche pas la carte : la caméra ne doit pas bouger.
+  await js(`document.querySelector("#ajout-types [data-type=dome]").click()`);
+  await new Promise((r) => setTimeout(r, 1000));
+  await js(`document.querySelector("#ajout-types [data-type=fixe]").click()`);
+  await new Promise((r) => setTimeout(r, 1000));
+  await clic("ajout-envoyer");
+  verifier(true, `rien de changé : ${await avis("/Rien n'a changé/")}`);
+  await js(`document.getElementById("ajout-ignoree").click()`);
+  await clic("ajout-envoyer");
+  await avis("/proposée/");
+  verifier(sql("select coalesce(direction::text, '-') || direction_inconnue || coalesce(lon::text, ' sur place') from prive.propositions") === "-true sur place", "« Je ne sais pas » part bien au serveur");
+  sql("delete from prive.propositions");
+  await jusque(visible("fiche-membres"), "retour fiche");
+  await remplir("commentaire", "brouillon");
+  await clic("corriger");
+  await jusque(visible("vue-ajout"), "correction");
+  verifier((await js(`document.getElementById("commentaire").value`)) === "", "un brouillon ne suit pas sur une autre caméra");
+  await new Promise((r) => setTimeout(r, 1000));
   await remplir("ajout-direction", "180");
   await clic("ajout-envoyer");
   await avis("/proposée/");
@@ -134,6 +153,14 @@ try {
   await avis("/retirée/");
   await jusque(`Number(document.getElementById("total").textContent.replace(/\\D/g, "")) === ${avant}`, "caméra retirée");
   verifier(true, "le modérateur retire la caméra en deux appuis");
+  await clic("compte");
+  await clic("compte-moderation");
+  await jusque(`/Retirée/.test(document.getElementById("attentes").innerText)`, "caméra retirée listée");
+  await photo("m8-revenir");
+  await js(`[...document.querySelectorAll("#attentes article")].find((a) => /Retirée/.test(a.innerText)).querySelector(".bleu").click()`);
+  await jusque(`Number(document.getElementById("total").textContent.replace(/\\D/g, "")) === ${avant + 1}`, "caméra rétablie");
+  verifier(true, "et la rétablit");
+  await rpcDirect("retiree");
 
   // Session gardée au redémarrage, puis serveur coupé.
   await ouvrir(390, 844, LIEU);
@@ -145,12 +172,36 @@ try {
   try {
     await ouvrir(390, 844, LIEU);
     verifier((await total()) === avant, "serveur coupé : la carte publique reste là");
-    verifier(true, `et l'app le dit : ${await avis("/ne répond pas/")}`);
+    verifier(await js(visible("membres-absents")), `et l'app le dit tout de suite : ${await texte("membres-absents")}`);
+    await photo("m9-absents");
   } finally {
     execFileSync("docker", ["unpause", "supabase_kong_angle-mort"]);
   }
+  await jusque(`!document.getElementById("membres-absents").textContent.includes("Chargement")`, "abandon");
+  await clic("membres-absents");
+  await jusque(`document.getElementById("membres-absents").hidden`, "nouvel essai");
+  verifier(true, "serveur revenu : un appui suffit, sans recharger");
+
+  // Jeton périmé et renouvellement impossible : la session ne doit pas être effacée.
+  await js(`{ const s = JSON.parse(localStorage.getItem("angle-mort-session")); s.expires_at = 1; localStorage.setItem("angle-mort-session", JSON.stringify(s)); }`);
+  await cdp("Network.setBlockedURLs", { urls: ["*/auth/v1/token*"] });
   await ouvrir(390, 844, LIEU);
+  await jusque(`/Réessayer/.test(document.getElementById("membres-absents").textContent)`, "échec du renouvellement");
+  verifier(await js(`localStorage.getItem("angle-mort-session") !== null`), "renouvellement impossible : la session est gardée");
+  await cdp("Network.setBlockedURLs", { urls: [] });
+  await clic("membres-absents");
+  await jusque(`document.getElementById("membres-absents").hidden`, "session reprise");
+
+  // Se déconnecter pendant un téléchargement : les données des membres ne reviennent pas.
+  sql("delete from prive.etats");
+  await js(`{ const vrai = window.fetch; window.fetch = async (u, o) => { if (String(u).includes("rpc/contributions")) await new Promise((r) => setTimeout(r, 2500)); return vrai(u, o); }; }`);
+  await js(`Object.defineProperty(document, "visibilityState", { get: () => "visible" }); Date.now = () => new Date().getTime() + 3600e3 * 0.4; document.dispatchEvent(new Event("visibilitychange"))`);
+  await new Promise((r) => setTimeout(r, 600));
   await clic("compte");
+  await clic("compte-sortir");
+  await new Promise((r) => setTimeout(r, 4000));
+  verifier((await total()) === avant && (await js(visible("compte-formulaire"))), "déconnecté pendant un chargement : rien ne revient");
+  await entrer("Chef");
   await jusque(visible("compte-connecte"), "retour");
   await clic("compte-supprimer");
   await clic("compte-supprimer");

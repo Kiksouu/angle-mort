@@ -285,3 +285,5 @@ label.pastille:focus-within { outline: 3px solid var(--bleu); outline-offset: 2p
 .viseur { position: absolute; z-index: 2; left: 50%; top: calc((100% - var(--feuille, 300px) + 200px) / 2); width: 44px; height: 44px; margin: -22px 0 0 -22px; pointer-events: none; border: 3px solid var(--nuit); border-radius: 50%; box-shadow: 0 0 0 2px var(--papier), inset 0 0 0 2px var(--papier); }
 .viseur::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: var(--rose); border: 2px solid var(--nuit); }
 @media (min-width: 720px), (max-height: 500px) and (min-width: 560px) { .viseur { left: calc(50% + 200px); top: 58%; } }
+.absents { margin: 6px 0 0; padding: 0; text-align: left; }
+.intertitre { margin-top: 22px; font-family: var(--display); font-size: 18px; font-weight: 800; }

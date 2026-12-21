@@ -6,8 +6,7 @@ import { adresse } from "./serveur";
 import * as t from "./textes";
 
 const camera = { type: "fixe", direction: 40, support: "mur" } as Camera;
-const fiche = { camera, point: a(0, 0), zone: null };
-const vide = { type: null, direction: null, lon: null, lat: null, support: null };
+const vide = { type: null, direction: null, direction_inconnue: false, lon: null, lat: null, support: null };
 
 test("l'adresse fabriquée ne dépend ni des majuscules ni des espaces autour", () => {
   expect(adresse("  Ana ")).toBe("ana@angle-mort.invalid");
@@ -18,14 +17,24 @@ test("une correction se lit d'un coup d'œil", () => {
   const [lon, lat] = a(12, 0);
   expect(t.correction({ ...vide, type: "dome", lon, lat }, camera, a(0, 0))).toBe("Type : fixe → dôme. Déplacée de 12 m.");
   expect(t.correction({ ...vide, support: "poteau" }, null)).toBe("Support : poteau.");
+  expect(t.correction({ ...vide, direction_inconnue: true }, camera)).toBe("Direction : 40° → inconnue.");
 });
 
 test("on n'envoie que ce qui change, et rien si rien ne change", () => {
-  const meme = { type: "fixe" as const, direction: 40, support: "mur", point: a(0.3, 0) };
-  expect(t.changements(meme, fiche)).toBeNull();
-  expect(t.changements({ ...meme, direction: 90 }, fiche)).toEqual({ direction: 90 });
-  expect(t.changements({ ...meme, direction: null, support: null }, fiche)).toBeNull();
-  expect(t.changements({ ...meme, point: a(5, 0) }, fiche)).toEqual({ point: a(5, 0) });
+  const depart = { type: "fixe" as const, direction: 206, support: "mur", point: a(0, 0) };
+  // Le viseur a pu bouger tout seul : la place ne part que si on a déplacé la carte.
+  expect(t.changements({ ...depart, point: a(8, 0) }, depart, false)).toBeNull();
+  expect(t.changements({ ...depart, point: a(8, 0) }, depart, true)).toEqual({ point: a(8, 0) });
+  expect(t.changements({ ...depart, point: a(0.3, 0) }, depart, true)).toBeNull();
+  expect(t.changements({ ...depart, support: "poteau" }, depart, false)).toEqual({ support: "poteau" });
+  expect(t.changements({ ...depart, direction: 90 }, depart, false)).toEqual({ direction: 90 });
+});
+
+test("« Je ne sais pas » efface une direction, mais changer de type ne dit rien sur elle", () => {
+  const depart = { type: "fixe" as const, direction: 206, support: null, point: a(0, 0) };
+  expect(t.changements({ ...depart, direction: null }, depart, false)).toEqual({ directionInconnue: true });
+  expect(t.changements({ ...depart, type: "dome", direction: null }, depart, false)).toEqual({ type: "dome" });
+  expect(t.changements({ ...depart, direction: null }, { ...depart, direction: null }, false)).toBeNull();
 });
 
 test("dates des commentaires", () => {

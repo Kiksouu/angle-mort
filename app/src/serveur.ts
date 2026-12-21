@@ -30,6 +30,7 @@ export interface Proposition {
   id: string;
   type: TypeCamera | null;
   direction: number | null;
+  direction_inconnue: boolean;
   lon: number | null;
   lat: number | null;
   support: string | null;
@@ -51,8 +52,19 @@ export interface FicheMembres {
 export interface FileModeration {
   cameras: { id: string; lon: number; lat: number; type: TypeCamera; direction: number | null; support: string | null; pseudo: string | null; oui: number; non: number }[];
   propositions: (Proposition & { camera: string; pseudo: string | null })[];
+  cachees: { id: string; statut: "masquee" | "retiree"; par_moderateur: boolean; lon: number; lat: number; oui: number; non: number }[];
+  appliquees: (Omit<Proposition, "confirmations"> & { camera: string; pseudo: string | null })[];
   commentaires: { id: string; camera: string; texte: string; pseudo: string; signalements: number }[];
   photos: { id: string; camera: string; chemin: string; pseudo: string | null }[];
+}
+
+/** Une correction : seulement ce qui change. */
+export interface Changements {
+  type?: TypeCamera;
+  direction?: number;
+  directionInconnue?: true;
+  support?: string;
+  point?: LonLat;
 }
 
 export interface Saisie {
@@ -91,6 +103,10 @@ export class Serveur {
     }
   }
 
+  fermer(): void {
+    void this.client.auth.stopAutoRefresh();
+  }
+
   // ——— Compte ———
 
   async connecter(pseudo: string, motDePasse: string): Promise<void> {
@@ -110,6 +126,13 @@ export class Serveur {
     if (error) throw new ErreurServeur(error.status === 429 ? "trop_essais" : "reseau");
   }
 
+  /** Identifiant du membre. Un serveur muet n'est pas une session finie : les deux ne se confondent jamais. */
+  private async moi(): Promise<string> {
+    const { data, error } = await this.client.auth.getSession();
+    if (data.session) return data.session.user.id;
+    throw new ErreurServeur(error && isAuthRetryableFetchError(error) ? "reseau" : "acces");
+  }
+
   /** null : la session n'est plus valable, ou le compte est suspendu. */
   async profil(): Promise<Profil | null> {
     const p = await this.appeler<(Profil & { suspendu: boolean }) | null>("mon_profil").catch((e: ErreurServeur) => {
@@ -124,11 +147,12 @@ export class Serveur {
   }
 
   async supprimerCompte(): Promise<void> {
-    const dossier = (await this.client.auth.getSession()).data.session?.user.id;
-    if (!dossier) throw new ErreurServeur("acces");
+    const dossier = await this.moi();
     const photos = this.client.storage.from("photos");
-    const { data } = await photos.list(dossier, { limit: 1000 });
-    if (data?.length) await photos.remove(data.map((f) => `${dossier}/${f.name}`));
+    const { data, error } = await photos.list(dossier, { limit: 1000 });
+    if (error) throw new ErreurServeur("reseau");
+    // Les photos d'abord : une fois le compte parti, plus personne n'aurait le droit de les effacer.
+    if (data.length && (await photos.remove(data.map((f) => `${dossier}/${f.name}`))).error) throw new ErreurServeur("reseau");
     await this.appeler("supprimer_mon_compte");
     await this.deconnecter();
   }
@@ -141,11 +165,12 @@ export class Serveur {
   ajouter = ({ point: [p_lon, p_lat], type, direction, support }: Saisie) =>
     this.appeler<{ resultat: string; id?: string }>("ajouter_camera", { p_lon, p_lat, p_type: type, p_direction: direction, p_support: support });
 
-  corriger = (camera: string, c: Partial<Saisie>) =>
+  corriger = (camera: string, c: Changements) =>
     this.appeler<string>("proposer_correction", {
       p_camera: camera,
       p_type: c.type ?? null,
       p_direction: c.direction ?? null,
+      p_direction_inconnue: c.directionInconnue ?? false,
       p_lon: c.point?.[0] ?? null,
       p_lat: c.point?.[1] ?? null,
       p_support: c.support ?? null,
@@ -160,8 +185,7 @@ export class Serveur {
   signaler = (commentaire: string) => this.appeler<string>("signaler", { p_commentaire: commentaire });
 
   async envoyerPhoto(camera: string, image: Blob): Promise<string> {
-    const dossier = (await this.client.auth.getSession()).data.session?.user.id;
-    const chemin = `${dossier}/${crypto.randomUUID()}.jpg`;
+    const chemin = `${await this.moi()}/${crypto.randomUUID()}.jpg`;
     const { error } = await this.client.storage.from("photos").upload(chemin, image, { contentType: "image/jpeg" });
     if (error) return "photo";
     return this.appeler<string>("ajouter_photo", { p_camera: camera, p_chemin: chemin });
@@ -188,10 +212,14 @@ export class Serveur {
   }
 
   private async appeler<T>(fonction: string, args: object = {}): Promise<T> {
+    if (fonction !== "verifier_invitation") await this.moi();
     const { data, error, status } = await this.client.rpc(fonction, args);
     if (!error) return data as T;
     throw new ErreurServeur(status === 401 || status === 403 || error.code === "42501" ? "acces" : "reseau");
   }
 }
+
+/** Même test que supabase-js, sans charger la bibliothèque avant d'en avoir besoin. */
+const isAuthRetryableFetchError = (e: { name: string }) => e.name === "AuthRetryableFetchError";
 
 const lieu = ({ point, precisionM }: PositionConnue) => ({ p_lon: point[0], p_lat: point[1], p_precision: precisionM });

@@ -3,9 +3,10 @@
 Les caméras de surveillance de Grenoble et Saint-Martin-d'Hères, ce que chacune peut voir, et
 comment aller d'un point à un autre en étant filmé le moins possible.
 
-- **Les trajets, ta position et tes recherches ne quittent pas ton téléphone.** L'app ne contacte que
-  son propre site et le fond de carte d'[OpenFreeMap](https://openfreemap.org), qui voit la zone
-  affichée mais pas ton trajet.
+- **Les trajets, ta position et tes recherches ne quittent pas ton téléphone.** Sans compte, l'app ne
+  contacte que son propre site et le fond de carte d'[OpenFreeMap](https://openfreemap.org), qui voit
+  la zone affichée mais pas ton trajet. Seule exception, pour un membre : voter ou confirmer sur place
+  envoie sa position, qui sert à vérifier la distance et n'est pas gardée.
 - **Les zones sont estimées.** Une caméra peut voir plus loin, et toutes ne sont pas relevées. L'app
   donne le trajet le moins exposé, jamais une garantie.
 
@@ -56,5 +57,12 @@ npx supabase start
 npm test
 ```
 
-Pour ouvrir les comptes : créer un projet Supabase, y appliquer `serveur/supabase/migrations`, puis
-mettre son adresse et sa clé publique dans `app/.env.production`.
+Pour ouvrir les comptes sur un projet Supabase :
+
+1. Appliquer `serveur/supabase/migrations`, puis lancer une fois `select prive.importer_osm();`.
+2. Authentification : confirmation par e-mail désactivée, changement d'e-mail sécurisé activé, mot de passe
+   de 10 signes au moins, connexions anonymes et par service tiers désactivées. Ne pas envoyer
+   `config.jsonc`, réglé pour les essais.
+3. API : n'exposer que le schéma `public`.
+4. Créer la première invitation en SQL, rôle `admin`, un seul usage, avec une date d'expiration.
+5. Mettre l'adresse du projet et sa clé publique dans `app/.env.production`.

@@ -61,6 +61,7 @@ export class Interface {
       ouvrirFiche: (fiche) => this.ouvrirFiche(fiche),
       avertir: (message) => this.avertir(message),
       position: () => this.gps.demander(),
+      mesurer: () => this.mesurer(),
       changerVille: (nouvelle) => this.changerVille(nouvelle),
     });
     this.montrer("accueil");
@@ -80,7 +81,10 @@ export class Interface {
     if (this.vue === "placer" && this.lieuPlacer) this.placer(this.lieuPlacer, this.precisionPlacer, false);
     if (this.fiche) {
       const fiche = ville.fiches.get(this.fiche.camera.id);
-      if (fiche) this.decrire(fiche);
+      if (fiche) {
+        this.decrire(fiche);
+        this.communaute.surFicheRelue(fiche);
+      }
       else this.montrer("accueil");
     }
   }
@@ -125,22 +129,26 @@ export class Interface {
       if (e.key === "Escape" && this.vue !== "accueil") this.fermer();
     });
     // La feuille change de hauteur avec son contenu ; les boutons flottants la suivent.
-    const mesurer = () => {
-      const feuille = $("feuille").getBoundingClientRect();
-      const racine = document.documentElement.style;
-      racine.setProperty("--feuille", `${feuille.height}px`);
-      // Place restante entre les modes et la feuille : la 3D s'efface d'abord, « Ma position » en dernier.
-      const place = feuille.width < innerWidth * 0.7 ? Infinity : feuille.top - $("haut").getBoundingClientRect().bottom;
-      document.body.classList.toggle("sans-3d", place < 130);
-      document.body.classList.toggle("sans-outils", place < 60);
-      // Le clavier de l'iPhone recouvre la page sans la réduire.
-      racine.setProperty("--visible", `${visualViewport?.height ?? innerHeight}px`);
-      racine.setProperty("--decalage", `${visualViewport?.offsetTop ?? 0}px`);
-    };
+    const mesurer = () => this.mesurer();
     new ResizeObserver(mesurer).observe($("feuille"));
     addEventListener("resize", mesurer);
     visualViewport?.addEventListener("resize", mesurer);
     visualViewport?.addEventListener("scroll", mesurer);
+  }
+
+  private mesurer(): void {
+    const feuille = $("feuille").getBoundingClientRect();
+    const racine = document.documentElement.style;
+    racine.setProperty("--feuille", `${feuille.height}px`);
+    // Place restante entre les modes et la feuille : la 3D s'efface d'abord, « Ma position » en dernier.
+    const place = feuille.width < innerWidth * 0.7 ? Infinity : feuille.top - $("haut").getBoundingClientRect().bottom;
+    document.body.classList.toggle("sans-3d", place < 130);
+    document.body.classList.toggle("sans-outils", place < 60);
+    // Le clavier de l'iPhone recouvre la page sans la réduire.
+    racine.setProperty("--visible", `${visualViewport?.height ?? innerHeight}px`);
+    racine.setProperty("--decalage", `${visualViewport?.offsetTop ?? 0}px`);
+    // La feuille a changé de taille, donc le viseur de place : la caméra visée, elle, ne bouge pas.
+    this.communaute?.recentrer();
   }
 
   // ——— Vues ———
@@ -181,7 +189,7 @@ export class Interface {
   }
 
   private appui(point: LonLat, fiche: FicheCamera | null): void {
-    if (this.vue === "ajout") this.carte.viser(point);
+    if (this.vue === "ajout") this.communaute.viser(point);
     else if (this.vue === "choix") void this.choisir(this.but, { nom: "Point sur la carte", point });
     else if (fiche && this.vue !== "itineraire" && this.vue !== "placer") this.ouvrirFiche(fiche);
   }

@@ -78,7 +78,7 @@ test("vérifiée, elle le dit et filme toujours", () => {
 });
 
 test("les corrections s'appliquent dans l'ordre, champ par champ", () => {
-  const vide = { type: null, direction: null, lon: null, lat: null, support: null };
+  const vide = { type: null, direction: null, direction_inconnue: false, lon: null, lat: null, support: null };
   const [lon, lat] = a(50, 300);
   const v = ville({ corrections: [
     { camera: "c1", ...vide, direction: 90 }, { camera: "c1", ...vide, direction: 0 }, { camera: "c1", ...vide, lon, lat }, { camera: "disparue", ...vide, direction: 5 },
@@ -103,4 +103,9 @@ test("« Où me placer » sort de la zone d'une caméra ajoutée en pleine place
 test("sans les bâtiments, la vue n'est pas coupée : plus grand, donc prudent", () => {
   const v = preparer(fusionner(petitPaquet(), { ...RIEN, ajouts: [ajout(50, 100)] }, null));
   expect(v.zones.en(a(50, 130))).toEqual(["com-1"]);
+});
+
+test("une direction reconnue fausse rend la zone prudente", () => {
+  const v = ville({ corrections: [{ camera: "c1", type: null, direction: null, direction_inconnue: true, lon: null, lat: null, support: null }] });
+  expect(v.fiches.get("c1")).toMatchObject({ camera: { direction: null }, zone: { confiance: "prudente", portee_m: 45 } });
 });

@@ -4,8 +4,7 @@ import type { ErreurPaquet, Camera, TypeCamera, Zone } from "./paquet";
 import type { ErreurTrajet, Trajet } from "./itineraire";
 import type { HorsChamp } from "./placer";
 import type { EtatPosition, PositionConnue } from "./position";
-import type { ErreurServeur, Proposition, Saisie } from "./serveur";
-import type { FicheCamera } from "./ville";
+import type { Changements, ErreurServeur, Proposition, Saisie } from "./serveur";
 
 export const PRECISION_CORRECTE_M = 50;
 
@@ -168,21 +167,25 @@ export function ilYA(iso: string, maintenant: number): string {
 const TYPES_COURTS: Record<TypeCamera, string> = { fixe: "fixe", dome: "dôme", rotative: "rotative", panoramique: "panoramique", inconnu: "type inconnu" };
 
 /** « Direction 40° → 95°. Déplacée de 12 m. » */
-export function correction(p: Pick<Proposition, "type" | "direction" | "lon" | "lat" | "support">, camera: Camera | null, depuis?: [number, number]): string {
+export function correction(p: Pick<Proposition, "type" | "direction" | "direction_inconnue" | "lon" | "lat" | "support">, camera: Camera | null, depuis?: [number, number]): string {
   const phrases: string[] = [];
   if (p.type) phrases.push(`Type : ${camera ? `${TYPES_COURTS[camera.type]} → ` : ""}${TYPES_COURTS[p.type]}.`);
-  if (p.direction !== null) phrases.push(`Direction : ${camera ? `${camera.direction === null ? "inconnue" : `${Math.round(camera.direction)}°`} → ` : ""}${Math.round(p.direction)}°.`);
+  if (p.direction !== null || p.direction_inconnue) {
+    const degres = (d: number | null) => (d === null ? "inconnue" : `${Math.round(d)}°`);
+    phrases.push(`Direction : ${camera ? `${degres(camera.direction)} → ` : ""}${degres(p.direction)}.`);
+  }
   if (p.lon !== null && p.lat !== null) phrases.push(depuis ? `Déplacée de ${metres(distance(depuis, [p.lon, p.lat]))}.` : "Emplacement déplacé.");
   if (p.support) phrases.push(`Support : ${p.support}.`);
   return phrases.join(" ");
 }
 
-/** Ce qui diffère de la caméra actuelle, null si rien. En dessous de 1 m, le viseur n'a pas bougé. */
-export function changements(s: Saisie, { camera, point }: FicheCamera): Partial<Saisie> | null {
-  const c: Partial<Saisie> = {};
-  if (s.type !== camera.type) c.type = s.type;
-  if (s.direction !== null && s.direction !== camera.direction) c.direction = s.direction;
-  if (s.support && s.support !== camera.support) c.support = s.support;
-  if (distance(s.point, point) >= 1) c.point = s.point;
+/** Ce qui diffère de le formulaire de départ, null si rien. « deplacee » : l'utilisateur a bougé la carte. */
+export function changements(s: Saisie, depart: Saisie, deplacee: boolean): Changements | null {
+  const c: Changements = {};
+  if (s.type !== depart.type) c.type = s.type;
+  if (s.direction !== null && s.direction !== depart.direction) c.direction = s.direction;
+  if (s.type === "fixe" && s.direction === null && depart.direction !== null) c.directionInconnue = true;
+  if (s.support && s.support !== depart.support) c.support = s.support;
+  if (deplacee && distance(s.point, depart.point) >= 1) c.point = s.point;
   return Object.keys(c).length ? c : null;
 }

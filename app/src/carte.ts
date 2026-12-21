@@ -37,8 +37,16 @@ export class Carte {
     this.donner("cameras", pointsCameras(ville));
   }
 
+  /** Seulement quand un doigt ou une souris bouge la carte, pas quand l'app la recadre. */
   surDeplacement(cb: () => void): void {
-    this.map.on("move", cb);
+    this.map.on("move", (e) => {
+      if (e.originalEvent) cb();
+    });
+  }
+
+  /** Quand la carte ne bouge plus. */
+  posee(): Promise<void> {
+    return new Promise((ok) => (this.map.isMoving() ? this.map.once("moveend", () => ok()) : ok()));
   }
 
   /** Le lieu sous le viseur, au milieu de ce que la feuille laisse voir. */
@@ -48,10 +56,10 @@ export class Carte {
   }
 
   /** Amène un lieu sous le viseur. */
-  viser(lieu: LonLat): void {
+  viser(lieu: LonLat, duree = 600): void {
     const [x, y] = this.viseur();
     const { clientWidth, clientHeight } = this.map.getContainer();
-    this.map.easeTo({ center: lieu, zoom: Math.max(18, this.map.getZoom()), offset: [x - clientWidth / 2, y - clientHeight / 2], duration: 600 });
+    this.map.easeTo({ center: lieu, zoom: Math.max(18, this.map.getZoom()), offset: [x - clientWidth / 2, y - clientHeight / 2], duration: duree });
   }
 
   private viseur(): [number, number] {

@@ -46,12 +46,17 @@ jobs:
           path: dist/paquet
           retention-days: 1
 
-      # Un projet Supabase gratuit s'endort après une semaine sans visite.
-      - name: Garder le serveur des membres éveillé
-        if: always()
-        run: |
+  # Un projet Supabase gratuit s'endort après une semaine sans visite. À part : s'il est en panne,
+  # les données publiques sortent quand même.
+  eveil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
           . app/.env.production
-          [ -z "$VITE_SUPABASE_URL" ] || curl -fsS -o /dev/null -X POST "$VITE_SUPABASE_URL/rest/v1/rpc/verifier_invitation" \
+          [ -z "$VITE_SUPABASE_URL" ] || curl -fsS --max-time 60 --retry 3 -o /dev/null \
+            -X POST "$VITE_SUPABASE_URL/rest/v1/rpc/verifier_invitation" \
             -H "apikey: $VITE_SUPABASE_KEY" -H 'content-type: application/json' -d '{"p_code":"eveil","p_pseudo":"eveil"}'
 
   # À part, car la construction dure : seule cette étape courte fait attendre une publication de l'app.

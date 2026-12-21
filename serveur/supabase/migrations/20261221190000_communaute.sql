@@ -87,6 +87,8 @@ create table prive.propositions (
   auteur uuid references prive.profils on delete set null,
   type text check (type in ('fixe', 'dome', 'rotative', 'panoramique', 'inconnu')),
   direction double precision check (direction >= 0 and direction < 360),
+  -- La direction relevée est fausse et personne ne connaît la bonne : la zone redevient prudente.
+  direction_inconnue boolean not null default false,
   lon double precision,
   lat double precision,
   support text check (length(support) <= 40),
@@ -129,6 +131,8 @@ create table prive.photos (
   camera text not null,
   auteur uuid not null references prive.profils on delete cascade,
   chemin text not null unique,
+  -- Le fichier examiné, et pas un autre déposé plus tard au même endroit.
+  objet uuid not null,
   statut text not null default 'attente' check (statut in ('attente', 'validee', 'refusee')),
   cree_le timestamptz not null default now()
 );
@@ -208,15 +212,28 @@ begin
 end $$;
 create trigger nouveau_compte after insert on auth.users for each row execute function prive.nouveau_compte();
 
+-- L'adresse porte le pseudo : la changer permettrait de prendre celui d'un autre.
+create function prive.adresse_figee() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.email is distinct from old.email or coalesce(new.email_change, '') <> '' then raise exception 'adresse'; end if;
+  return new;
+end $$;
+create trigger adresse_figee before update on auth.users for each row execute function prive.adresse_figee();
+
 create function public.mon_profil() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('pseudo', pseudo, 'role', role, 'suspendu', suspendu) from prive.profils where id = auth.uid();
 $$;
 
+-- Ouverte aussi à un membre suspendu : partir reste un droit.
 create function public.supprimer_mon_compte() returns text
 language plpgsql security definer set search_path = '' as $$
+declare v_cameras text[] := (select array_agg(distinct camera) from prive.votes where auteur = auth.uid());
 begin
-  delete from auth.users where id = prive.exiger_membre();
+  if auth.uid() is null then raise exception 'acces' using errcode = '42501'; end if;
+  delete from auth.users where id = auth.uid();
+  perform prive.recalculer_statut(c) from unnest(v_cameras) c;
   return 'ok';
 end $$;
 
@@ -262,9 +279,9 @@ create function prive.compter(p_camera text, out oui int, out non int)
 language sql stable security definer set search_path = '' as $$
   select count(*) filter (where existe)::int, count(*) filter (where not existe)::int
   from (
-    select distinct on (auteur) existe from prive.votes
-    where camera = p_camera and cree_le > now() - make_interval(days => (select jours_votes from prive.reglages))
-    order by auteur, cree_le desc
+    select distinct on (v.auteur) v.existe from prive.votes v join prive.profils p on p.id = v.auteur and not p.suspendu
+    where v.camera = p_camera and v.cree_le > now() - make_interval(days => (select jours_votes from prive.reglages))
+    order by v.auteur, v.cree_le desc
   ) derniers;
 $$;
 
@@ -335,7 +352,7 @@ begin
     return jsonb_build_object('resultat', 'trop');
   end if;
   if exists (select 1 from prive.cameras c left join prive.etats e on e.camera = c.id
-      where coalesce(e.statut, '') <> 'retiree' and prive.distance_m(c.lon, c.lat, p_lon, p_lat) < 2) then
+      where coalesce(e.statut, '') not in ('retiree', 'masquee') and prive.distance_m(c.lon, c.lat, p_lon, p_lat) < 2) then
     return jsonb_build_object('resultat', 'doublon');
   end if;
   insert into prive.cameras (lon, lat, type, direction, support, auteur)
@@ -346,7 +363,7 @@ begin
   return jsonb_build_object('resultat', 'ok', 'id', v_id);
 end $$;
 
-create function public.proposer_correction(p_camera text, p_type text, p_direction double precision, p_lon double precision, p_lat double precision, p_support text)
+create function public.proposer_correction(p_camera text, p_type text, p_direction double precision, p_lon double precision, p_lat double precision, p_support text, p_direction_inconnue boolean)
 returns text language plpgsql security definer set search_path = '' as $$
 declare
   r prive.reglages := (select x from prive.reglages x);
@@ -356,7 +373,8 @@ declare
 begin
   select p.lon, p.lat into v_lon, v_lat from prive.position_de(p_camera) p;
   if v_lon is null then return 'inconnue'; end if;
-  if (p_lon is null) <> (p_lat is null) or coalesce(p_type, p_direction::text, p_lon::text, nullif(trim(p_support), '')) is null
+  if (p_lon is null) <> (p_lat is null) or coalesce(p_type, p_direction::text, p_lon::text, nullif(trim(p_support), ''), nullif(p_direction_inconnue, false)::text) is null
+      or (p_direction_inconnue and p_direction is not null)
       or p_type not in ('fixe', 'dome', 'rotative', 'panoramique', 'inconnu')
       or p_direction < 0 or p_direction >= 360 or length(p_support) > 40 then
     return 'invalide';
@@ -366,8 +384,8 @@ begin
   if (select count(*) from prive.propositions where auteur = v_moi and cree_le > now() - interval '1 day') >= r.ajouts_par_jour then
     return 'trop';
   end if;
-  insert into prive.propositions (camera, auteur, type, direction, lon, lat, support)
-    values (p_camera, v_moi, p_type, p_direction, p_lon, p_lat, nullif(trim(p_support), ''));
+  insert into prive.propositions (camera, auteur, type, direction, direction_inconnue, lon, lat, support)
+    values (p_camera, v_moi, p_type, p_direction, coalesce(p_direction_inconnue, false), p_lon, p_lat, nullif(trim(p_support), ''));
   return 'ok';
 end $$;
 
@@ -385,7 +403,7 @@ begin
   if v_place <> 'ok' then return v_place; end if;
   insert into prive.confirmations (proposition, auteur) values (v.id, v_moi) on conflict do nothing;
   if not found then return 'deja'; end if;
-  if (select count(*) from prive.confirmations where proposition = v.id) >= (select confirmations from prive.reglages) then
+  if (select count(*) from prive.confirmations c join prive.profils p on p.id = c.auteur and not p.suspendu where c.proposition = v.id) >= (select confirmations from prive.reglages) then
     update prive.propositions set statut = 'appliquee', decide_le = clock_timestamp() where id = v.id;
   end if;
   return 'ok';
@@ -401,7 +419,8 @@ begin
         'support', c.support, 'statut', coalesce(e.statut, 'a_confirmer')) order by c.cree_le), '[]')
       from prive.cameras c left join prive.etats e on e.camera = c.id where coalesce(e.statut, '') <> 'retiree'),
     'statuts', (select coalesce(jsonb_object_agg(camera, statut), '{}') from prive.etats where camera not like 'com-%'),
-    'corrections', (select coalesce(jsonb_agg(jsonb_build_object('camera', camera, 'type', type, 'direction', direction, 'lon', lon, 'lat', lat,
+    'corrections', (select coalesce(jsonb_agg(jsonb_build_object('camera', camera, 'type', type, 'direction', direction,
+        'direction_inconnue', direction_inconnue, 'lon', lon, 'lat', lat,
         'support', support) order by decide_le), '[]')
       from prive.propositions where statut = 'appliquee'));
 end $$;
@@ -423,8 +442,9 @@ begin
     'commentaires', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'pseudo', p.pseudo, 'texte', c.texte, 'le', c.cree_le,
         'a_moi', c.auteur = v_moi) order by c.cree_le desc), '[]')
       from prive.commentaires c join prive.profils p on p.id = c.auteur where c.camera = p_camera and not c.masque),
-    'photos', (select coalesce(jsonb_agg(chemin order by cree_le desc), '[]') from prive.photos where camera = p_camera and statut = 'validee'),
-    'propositions', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'type', p.type, 'direction', p.direction, 'lon', p.lon, 'lat', p.lat,
+    'photos', (select coalesce(jsonb_agg(p.chemin order by p.cree_le desc), '[]') from prive.photos p join storage.objects o on o.id = p.objet
+      where p.camera = p_camera and p.statut = 'validee'),
+    'propositions', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'type', p.type, 'direction', p.direction, 'direction_inconnue', p.direction_inconnue, 'lon', p.lon, 'lat', p.lat,
         'support', p.support, 'a_moi', p.auteur is not distinct from v_moi,
         'confirmations', (select count(*) from prive.confirmations where proposition = p.id)) order by p.cree_le), '[]')
       from prive.propositions p where p.camera = p_camera and p.statut = 'ouverte'));
@@ -470,18 +490,25 @@ end $$;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
   values ('photos', 'photos', false, 2097152, array['image/jpeg']);
 
+-- Compte aussi les photos effacées depuis : sinon effacer remettrait le compteur à zéro.
+create function prive.photos_du_jour() returns bigint
+language sql stable security definer set search_path = '' as $$
+  select count(*) from prive.photos where auteur = auth.uid() and cree_le > now() - interval '1 day';
+$$;
+
 create function prive.peut_envoyer(p_nom text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select prive.est_membre()
     and p_nom ~ ('^' || auth.uid()::text || '/[A-Za-z0-9-]{1,40}\.jpg$')
-    and (select count(*) from storage.objects where bucket_id = 'photos' and name like auth.uid()::text || '/%'
-      and created_at > now() - interval '1 day') < (select photos_par_jour from prive.reglages);
+    and not exists (select 1 from prive.photos where chemin = p_nom)
+    and greatest(prive.photos_du_jour(), (select count(*) from storage.objects where bucket_id = 'photos' and name like auth.uid()::text || '/%'
+      and created_at > now() - interval '1 day')) < (select photos_par_jour from prive.reglages);
 $$;
 
 create function prive.peut_voir(p_nom text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select prive.est_membre() and (prive.est_moderateur() or p_nom like auth.uid()::text || '/%'
-    or exists (select 1 from prive.photos where chemin = p_nom and statut = 'validee'));
+    or exists (select 1 from prive.photos p join storage.objects o on o.id = p.objet where p.chemin = p_nom and o.name = p_nom and p.statut = 'validee'));
 $$;
 
 create policy "envoyer dans son dossier" on storage.objects for insert to authenticated
@@ -493,14 +520,15 @@ create policy "effacer sa photo" on storage.objects for delete to authenticated
 
 create function public.ajouter_photo(p_camera text, p_chemin text) returns text
 language plpgsql security definer set search_path = '' as $$
-declare v_moi uuid := prive.exiger_membre();
+declare
+  v_moi uuid := prive.exiger_membre();
+  v_objet uuid := (select id from storage.objects where bucket_id = 'photos' and name = p_chemin and name like v_moi::text || '/%');
 begin
   if not exists (select 1 from prive.position_de(p_camera)) then return 'inconnue'; end if;
-  if p_chemin is null or p_chemin not like v_moi::text || '/%'
-      or not exists (select 1 from storage.objects where bucket_id = 'photos' and name = p_chemin) then
-    return 'invalide';
-  end if;
-  insert into prive.photos (camera, auteur, chemin) values (p_camera, v_moi, p_chemin) on conflict do nothing;
+  if v_objet is null then return 'invalide'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_moi::text, 0));
+  if prive.photos_du_jour() >= (select photos_par_jour from prive.reglages) then return 'trop'; end if;
+  insert into prive.photos (camera, auteur, chemin, objet) values (p_camera, v_moi, p_chemin, v_objet) on conflict do nothing;
   return 'ok';
 end $$;
 
@@ -515,7 +543,18 @@ begin
         'direction', c.direction, 'pseudo', p.pseudo, 'oui', v.oui, 'non', v.non) order by c.cree_le), '[]')
       from prive.cameras c left join prive.profils p on p.id = c.auteur cross join lateral prive.compter(c.id) v
       where not exists (select 1 from prive.etats e where e.camera = c.id)),
+    -- Ce qui ne filme plus sur la carte des membres : un modérateur doit pouvoir le voir et l'annuler.
+    'cachees', (select coalesce(jsonb_agg(jsonb_build_object('id', e.camera, 'statut', e.statut, 'par_moderateur', e.par_moderateur,
+        'lon', p.lon, 'lat', p.lat, 'oui', v.oui, 'non', v.non) order by e.camera), '[]')
+      from prive.etats e cross join lateral prive.position_de(e.camera) p cross join lateral prive.compter(e.camera) v
+      where e.statut in ('masquee', 'retiree')),
+    'appliquees', (select coalesce(jsonb_agg(a.o order by a.decide_le desc), '[]') from (
+      select c.decide_le, jsonb_build_object('id', c.id, 'camera', c.camera, 'type', c.type, 'direction', c.direction,
+        'direction_inconnue', c.direction_inconnue, 'lon', c.lon, 'lat', c.lat, 'support', c.support, 'pseudo', p.pseudo) o
+      from prive.propositions c left join prive.profils p on p.id = c.auteur
+      where c.statut = 'appliquee' order by c.decide_le desc limit 20) a),
     'propositions', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'camera', c.camera, 'type', c.type, 'direction', c.direction,
+        'direction_inconnue', c.direction_inconnue,
         'lon', c.lon, 'lat', c.lat, 'support', c.support, 'pseudo', p.pseudo,
         'confirmations', (select count(*) from prive.confirmations where proposition = c.id)) order by c.cree_le), '[]')
       from prive.propositions c left join prive.profils p on p.id = c.auteur where c.statut = 'ouverte'),
@@ -552,7 +591,11 @@ begin
   if v.id is null then return 'inconnue'; end if;
   -- Personne ne touche à un admin ; seul un admin touche à un modérateur ou nomme quelqu'un.
   if v.role = 'admin' or (not v_admin and (v.role = 'moderateur' or p_decision in ('moderateur', 'utilisateur'))) then return 'interdit'; end if;
-  if p_decision in ('suspendre', 'retablir') then update prive.profils set suspendu = p_decision = 'suspendre' where id = v.id;
+  if p_decision in ('suspendre', 'retablir') then
+    update prive.profils set suspendu = p_decision = 'suspendre' where id = v.id;
+    -- Ses invitations lui permettraient de revenir ; ses votes ne comptent plus tant que c'est suspendu.
+    if p_decision = 'suspendre' then update prive.invitations set restantes = 0 where cree_par = v.id; end if;
+    perform prive.recalculer_statut(c.camera) from (select distinct camera from prive.votes where auteur = v.id) c;
   elsif p_decision in ('moderateur', 'utilisateur') then update prive.profils set role = p_decision where id = v.id;
   else return 'decision'; end if;
   return 'ok';
@@ -590,9 +633,9 @@ begin
     update prive.photos set statut = case p_decision when 'valider' then 'validee' else 'refusee' end where id::text = p_cible;
     if not found then return 'inconnue'; end if;
   elsif p_objet = 'proposition' then
-    if p_decision is null or p_decision not in ('accepter', 'refuser') then return 'decision'; end if;
+    if p_decision is null or p_decision not in ('accepter', 'refuser', 'annuler') then return 'decision'; end if;
     update prive.propositions set statut = case p_decision when 'accepter' then 'appliquee' else 'refusee' end, decide_le = clock_timestamp()
-      where id::text = p_cible and statut = 'ouverte';
+      where id::text = p_cible and statut = case p_decision when 'annuler' then 'appliquee' else 'ouverte' end;
     if not found then return 'inconnue'; end if;
   elsif p_objet = 'compte' then
     v_resultat := prive.decider_compte(v_moi, p_cible, p_decision);
@@ -642,4 +685,6 @@ revoke execute on all functions in schema public, prive from public, anon, authe
 grant execute on all functions in schema public to authenticated;
 grant execute on function public.verifier_invitation(text, text) to anon;
 grant execute on function prive.peut_envoyer(text), prive.peut_voir(text), prive.est_membre(), prive.est_moderateur() to authenticated;
-alter default privileges in schema public, prive revoke execute on functions from public, anon, authenticated;
+alter default privileges in schema public, prive revoke execute on functions from anon, authenticated;
+-- Sans « in schema » : PostgreSQL ne laisse pas retirer autrement le droit donné à tout le monde.
+alter default privileges revoke execute on functions from public;

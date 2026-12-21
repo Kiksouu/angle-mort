@@ -1,7 +1,7 @@
 // Les écrans des membres : compte, votes et commentaires d'une fiche, ajout, correction, modération.
 import type { Carte } from "./carte";
 import { type Contributions, fusionner } from "./contributions";
-import type { Camera, Paquet, TypeCamera } from "./paquet";
+import type { Camera, LonLat, Paquet, TypeCamera } from "./paquet";
 import { reduire } from "./photo";
 import type { EtatPosition } from "./position";
 import { COMPTES_OUVERTS, dejaConnecte, ErreurServeur, type FicheMembres, type Profil, type Proposition, type Saisie, Serveur } from "./serveur";
@@ -16,8 +16,13 @@ export interface Hote {
   ouvrirFiche(fiche: FicheCamera): void;
   avertir(message: string): void;
   position(): Promise<EtatPosition>;
+  /** Remet à jour la place de la feuille et du viseur. */
+  mesurer(): void;
   changerVille(ville: Ville): void;
 }
+
+/** Au retour dans l'app après ce délai, les contributions sont relues. */
+const PERIMEES_MS = 10 * 60_000;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -46,12 +51,27 @@ export class Communaute {
   /** Ajout quand elle est nulle, sinon la caméra qu'on corrige. */
   private corrigee: FicheCamera | null = null;
   private type: TypeCamera = "fixe";
+  /** Le lieu visé. Il ne change que si on bouge la carte, pas quand la feuille change de taille. */
+  private point: LonLat = [0, 0];
+  private deplacee = false;
+  private depart: Saisie | null = null;
+  /** Change à chaque entrée ou sortie : une réponse demandée par le compte d'avant est ignorée. */
+  private epoque = 0;
+  /** Heure du dernier téléchargement réussi des contributions, 0 si aucun. */
+  private chargeA = 0;
+  private enReprise = false;
+  private desarmer: (() => void)[] = [];
 
   constructor(private publique: Paquet, private ville: Ville, private carte: Carte, private hote: Hote) {
     if (!COMPTES_OUVERTS) return;
     $("compte").hidden = false;
     this.brancher();
-    if (dejaConnecte()) void this.reprendre();
+    $("membres-absents").addEventListener("click", () => void this.reprendre());
+    addEventListener("online", () => void this.reprendre());
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && Date.now() - this.chargeA > PERIMEES_MS) void this.reprendre();
+    });
+    void this.reprendre();
   }
 
   private brancher(): void {
@@ -95,7 +115,7 @@ export class Communaute {
       await this.actualiser();
       this.hote.montrer("accueil");
     }));
-    $("corriger").addEventListener("click", () => this.ouvrirAjout(this.fiche));
+    $("corriger").addEventListener("click", () => void this.ouvrirAjout(this.fiche));
     $<HTMLInputElement>("fiche-photo").addEventListener("change", () => void this.envoyerPhoto(this.fiche!.camera.id, $<HTMLInputElement>("fiche-photo")));
     $<HTMLFormElement>("commenter").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -107,34 +127,54 @@ export class Communaute {
       });
     });
 
-    $("ajouter").addEventListener("click", () => this.ouvrirAjout(null));
+    $("ajouter").addEventListener("click", () => void this.ouvrirAjout(null));
     document.querySelectorAll<HTMLElement>("#ajout-types [data-type]").forEach((b) =>
       b.addEventListener("click", () => this.choisirType(b.dataset.type as TypeCamera)));
     for (const id of ["ajout-direction", "ajout-ignoree"]) $(id).addEventListener("input", () => this.apercu());
     $("ajout-envoyer").addEventListener("click", () => void this.envoyerAjout());
     this.carte.surDeplacement(() => {
-      if (this.hote.vue() === "ajout") this.apercu();
+      if (this.hote.vue() !== "ajout" || !this.depart) return;
+      this.point = this.carte.vise();
+      this.deplacee = true;
+      this.apercu();
     });
   }
 
   // ——— Session ———
 
   private async reprendre(): Promise<void> {
+    if (this.enReprise || !dejaConnecte()) return;
+    this.enReprise = true;
+    this.dessinerCompte();
+    const { epoque } = this;
     try {
       this.serveur ??= await Serveur.ouvrir();
-      this.profil = await this.serveur.profil();
-      if (this.profil) await this.actualiser();
-      else {
+      const profil = await this.serveur.profil();
+      if (epoque !== this.epoque) return;
+      if (profil) {
+        this.profil = profil;
+        this.dessinerCompte();
+        await this.actualiser();
+      } else {
         await this.serveur.deconnecter();
+        this.oublier();
         this.hote.avertir("Ta session a expiré. Reconnecte-toi pour voir les ajouts des membres.");
       }
-    } catch {
-      this.hote.avertir("Le serveur des membres ne répond pas. La carte publique reste complète, sans leurs ajouts.");
+    } catch (e) {
+      if (!(e instanceof ErreurServeur)) throw e;
+      // La bibliothèque retient un échec un moment : le prochain essai part d'une connexion neuve.
+      this.serveur?.fermer();
+      this.serveur = null;
+      if (epoque === this.epoque) this.hote.avertir("Le serveur des membres ne répond pas. La carte publique reste là, sans leurs ajouts.");
+    } finally {
+      this.enReprise = false;
+      this.dessinerCompte();
     }
-    this.dessinerCompte();
   }
 
   private oublier(): void {
+    this.epoque++;
+    this.chargeA = 0;
     this.profil = null;
     this.contributions = { ajouts: [], statuts: {}, corrections: [] };
     this.appliquer();
@@ -143,8 +183,12 @@ export class Communaute {
 
   /** Télécharge ce qu'ont fait les membres et le fond dans la carte. */
   private async actualiser(): Promise<void> {
-    this.contributions = await this.serveur!.contributions();
-    if (this.contributions.ajouts.length || this.contributions.corrections.length) await this.chargerBatiments();
+    const { epoque } = this;
+    const recues = await this.serveur!.contributions();
+    if (recues.ajouts.length || recues.corrections.length) await this.chargerBatiments();
+    if (epoque !== this.epoque) return;
+    this.contributions = recues;
+    this.chargeA = Date.now();
     this.appliquer();
     this.dessinerCompte();
   }
@@ -158,7 +202,7 @@ export class Communaute {
     if (this.batiments) return;
     const { version } = this.publique.manifest;
     try {
-      const r = await fetch(`${import.meta.env.BASE_URL}paquet/${version}/batiments.json`);
+      const r = await fetch(`${import.meta.env.BASE_URL}paquet/${version}/batiments.json`, { signal: AbortSignal.timeout(20_000) });
       if (r.ok) this.batiments = lireBatiments(await r.json());
     } catch {
       // Sans eux, les zones ajoutées ne sont pas coupées par les murs : plus grandes, donc prudentes.
@@ -175,7 +219,10 @@ export class Communaute {
     } catch (e) {
       if (!(e instanceof ErreurServeur)) throw e;
       this.hote.avertir(textes.SERVEUR[e.raison]);
-      if (e.raison === "acces" && this.profil) this.oublier();
+      if (e.raison === "acces" && this.profil) {
+        this.oublier();
+        this.hote.montrer("compte");
+      }
     } finally {
       b.removeAttribute("aria-busy");
     }
@@ -190,11 +237,14 @@ export class Communaute {
 
   /** Un premier appui prévient, le second agit. */
   private enDeuxTemps(b: HTMLElement, question: string, action: () => void): void {
-    const texte = b.textContent;
+    const contenu = [...b.childNodes];
+    let minuterie = 0;
     const revenir = () => {
-      b.textContent = texte;
+      clearTimeout(minuterie);
+      b.replaceChildren(...contenu);
       delete b.dataset.arme;
     };
+    this.desarmer.push(revenir);
     b.addEventListener("click", () => {
       if (b.dataset.arme) {
         revenir();
@@ -203,28 +253,35 @@ export class Communaute {
       }
       b.dataset.arme = "oui";
       b.textContent = question;
-      setTimeout(revenir, 5000);
+      minuterie = window.setTimeout(revenir, 5000);
     });
   }
 
   // ——— Compte ———
 
   private ouvrirCompte(): void {
+    if (!this.chargeA) void this.reprendre();
     this.dessinerCompte();
     this.hote.montrer("compte");
   }
 
   private dessinerCompte(): void {
     const { profil, inscription } = this;
+    const absents = !this.chargeA && dejaConnecte();
+    $("membres-absents").hidden = !absents;
+    $("membres-absents").textContent = this.enReprise ? "Chargement des ajouts des membres…" : "Sans les ajouts des membres. Réessayer";
     const moderateur = profil !== null && profil.role !== "utilisateur";
     $("ajouter").hidden = !profil;
     $("compte-connecte").hidden = !profil;
-    $("compte-formulaire").hidden = profil !== null;
+    // Une session existe mais le serveur se tait : pas de formulaire, on n'est pas déconnecté.
+    const attend = !profil && absents;
+    $("compte-formulaire").hidden = profil !== null || attend;
     $("invitation-bloc").hidden = true;
     for (const id of ["compte-moderation", "compte-inviter", "membre-formulaire"]) $(id).hidden = !moderateur;
-    $("compte-titre").textContent = profil ? `Salut ${profil.pseudo}` : inscription ? "Créer un compte" : "Se connecter";
+    $("compte-titre").textContent = profil ? `Salut ${profil.pseudo}` : attend ? "Un instant…" : inscription ? "Créer un compte" : "Se connecter";
     $("compte-sous").textContent = profil
       ? `${{ utilisateur: "Membre", moderateur: "Modérateur", admin: "Administrateur" }[profil.role]} · caméras ajoutées par les membres : ${this.contributions.ajouts.length}`
+      : attend ? "Le serveur des membres n'a pas encore répondu. Tu restes connecté."
       : inscription
         ? "Il faut un code d'invitation. Aucun e-mail n'est demandé : note bien ton mot de passe."
         : "Pour ajouter des caméras, voter et commenter. La carte marche aussi sans compte.";
@@ -243,12 +300,15 @@ export class Communaute {
       if (this.inscription) await s.inscrire(code.value, pseudo.value, passe.value);
       else await s.connecter(pseudo.value, passe.value);
       code.value = passe.value = "";
-      this.profil = await s.profil();
-      if (!this.profil) {
+      const profil = await s.profil();
+      if (!profil) {
         await s.deconnecter();
         throw new ErreurServeur("acces");
       }
+      this.epoque++;
+      this.profil = profil;
       this.inscription = false;
+      this.dessinerCompte();
       await this.actualiser();
       $("compte-titre").focus({ preventScroll: true });
     });
@@ -266,10 +326,22 @@ export class Communaute {
 
   /** Appelé à chaque ouverture de fiche. */
   surFiche(fiche: FicheCamera): void {
+    // Rien de ce qu'on préparait pour une autre caméra ne doit tomber sur celle-ci.
+    this.repartir();
     this.fiche = fiche;
     $("fiche-membres").hidden = true;
     $("fiche-connexion").hidden = !COMPTES_OUVERTS || this.profil !== null;
     if (this.profil) void this.relireFiche();
+  }
+
+  private repartir(): void {
+    for (const revenir of this.desarmer) revenir();
+    for (const id of ["commentaire", "fiche-photo", "ajout-photo"]) $<HTMLInputElement>(id).value = "";
+  }
+
+  /** La fiche affichée a changé sur place : une correction partira de son état actuel. */
+  surFicheRelue(fiche: FicheCamera): void {
+    this.fiche = fiche;
   }
 
   private async relireFiche(): Promise<void> {
@@ -278,7 +350,7 @@ export class Communaute {
     try {
       const f = await serveur.fiche(fiche.camera.id);
       const photos = await serveur.adressesPhotos(f.photos);
-      if (this.fiche === fiche) this.dessinerFiche(f, photos, fiche);
+      if (this.fiche?.camera.id === fiche.camera.id) this.dessinerFiche(f, photos, fiche);
     } catch (e) {
       if (!(e instanceof ErreurServeur)) throw e;
       this.hote.avertir(textes.SERVEUR[e.raison]);
@@ -350,7 +422,10 @@ export class Communaute {
 
   // ——— Ajout et correction ———
 
-  private ouvrirAjout(fiche: FicheCamera | null): void {
+  private async ouvrirAjout(fiche: FicheCamera | null): Promise<void> {
+    this.repartir();
+    // Tant que le nouveau lieu n'est pas choisi, rien à recentrer.
+    this.depart = null;
     this.corrigee = fiche;
     $("ajout-titre").textContent = fiche ? "Corriger la caméra" : "Ajouter une caméra";
     $("ajout-sous").textContent = fiche
@@ -359,13 +434,33 @@ export class Communaute {
     $("ajout-envoyer").textContent = fiche ? "Proposer la correction" : "Ajouter la caméra";
     $("ajout-photo-champ").hidden = fiche !== null;
     const direction = fiche?.camera.direction ?? null;
-    $<HTMLInputElement>("ajout-direction").value = String(direction ?? 0);
+    $<HTMLInputElement>("ajout-direction").value = String(Math.round(direction ?? 0) % 360);
     $<HTMLInputElement>("ajout-ignoree").checked = fiche !== null && direction === null;
     this.remplirSupport(fiche?.camera.support ?? "");
     this.hote.montrer("ajout");
     this.choisirType(fiche?.camera.type ?? "fixe");
+    this.hote.mesurer();
+    // Si la carte volait encore vers « Ma position », on vise là où elle se pose.
+    await this.carte.posee();
+    if (this.hote.vue() !== "ajout" || this.corrigee !== fiche) return;
+    this.point = fiche?.point ?? this.carte.vise();
+    this.deplacee = false;
+    this.depart = this.saisie();
     if (fiche) this.carte.viser(fiche.point);
+    this.apercu();
     void this.chargerBatiments().then(() => this.hote.vue() === "ajout" && this.apercu());
+  }
+
+  /** Un appui sur la carte amène ce lieu sous le viseur. */
+  viser(point: LonLat): void {
+    this.point = point;
+    this.deplacee = true;
+    this.carte.viser(point);
+    this.apercu();
+  }
+
+  recentrer(): void {
+    if (this.hote.vue() === "ajout" && this.depart) this.carte.viser(this.point, 0);
   }
 
   private remplirSupport(valeur: string): void {
@@ -395,11 +490,13 @@ export class Communaute {
       type: this.type,
       direction: connue ? $<HTMLInputElement>("ajout-direction").valueAsNumber : null,
       support: $<HTMLSelectElement>("ajout-support").value || null,
-      point: this.carte.vise(),
+      point: this.point,
     };
   }
 
   private apercu(): void {
+    // Le lieu visé n'est pas encore choisi.
+    if (!this.depart) return;
     const { type, direction, point } = this.saisie();
     $<HTMLInputElement>("ajout-direction").disabled = $<HTMLInputElement>("ajout-ignoree").checked;
     $("ajout-degres").textContent = direction === null ? "?" : `${direction}°`;
@@ -409,13 +506,14 @@ export class Communaute {
   }
 
   private async envoyerAjout(): Promise<void> {
+    if (!this.depart) return;
     const saisie = this.saisie();
     if (!dansLaVille(this.ville, saisie.point)) return this.hote.avertir(textes.REFUS.hors_ville);
     const { corrigee } = this;
     await this.agir($("ajout-envoyer"), async (s) => {
       let id = corrigee?.camera.id;
       if (corrigee) {
-        const change = textes.changements(saisie, corrigee);
+        const change = textes.changements(saisie, this.depart!, this.deplacee);
         if (!change) return this.hote.avertir("Rien n'a changé : modifie le type, la direction ou la place.");
         if (!this.dire(await s.corriger(corrigee.camera.id, change), "Correction proposée. Elle s'appliquera après 2 confirmations.")) return;
       } else {
@@ -463,7 +561,8 @@ export class Communaute {
       return e;
     };
 
-    const attentes = [
+    const enAttente = file.photos.length + file.cameras.length + file.propositions.length + file.commentaires.length;
+    const attentes: HTMLElement[] = [
       ...file.photos.map((p) => {
         const e = carte("Photo", `Envoyée ${par(p.pseudo)}. Refuse-la si on y reconnaît quelqu'un ou une plaque.`, p.camera, [
           ["Valider", "bleu", () => s.moderer("photo", p.id, "valider")],
@@ -492,7 +591,22 @@ export class Communaute {
         ["Masquer", "detruire", () => s.moderer("commentaire", c.id, "masquer")],
       ])),
     ];
-    $("moderation-sous").textContent = attentes.length ? `${attentes.length} en attente` : "Rien en attente.";
+    const cachees = file.cachees.map((c) => {
+      const pourquoi = c.par_moderateur ? "par un modérateur" : "par les votes";
+      const e = carte(c.statut === "retiree" ? "Retirée" : "Masquée", `${pourquoi[0].toUpperCase()}${pourquoi.slice(1)}. ${textes.votes(c.oui, c.non)} Elle ne compte plus comme filmant.`, c.id, [
+        // Une décision s'annule et rend la main aux votes ; un vote se contredit par une décision.
+        ["Rétablir", "bleu", () => s.moderer("camera", c.id, c.par_moderateur ? "votes" : "verifiee")],
+      ]);
+      e.querySelector(".ligne")!.prepend(bouton("Voir", "bouton contour", () => this.carte.cadrer([[c.lon, c.lat]])));
+      return e;
+    });
+    const appliquees = file.appliquees.map((p) =>
+      carte("Correction appliquée", `${textes.correction(p, null)} Proposée ${par(p.pseudo)}.`, p.camera, [
+        ["Annuler", "detruire", () => s.moderer("proposition", p.id, "annuler")],
+      ]));
+    const revenir = [...cachees, ...appliquees];
+    if (revenir.length) attentes.push(element("h3", "Pour revenir en arrière", "intertitre"), ...revenir);
+    $("moderation-sous").textContent = enAttente ? `${enAttente} en attente` : "Rien en attente.";
     $("attentes").replaceChildren(...attentes);
   }
 }

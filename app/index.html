@@ -54,6 +54,7 @@
       <div class="trame"><i class="t-modele"></i>d'après le modèle de caméra</div>
       <div class="trame"><i class="t-prudent"></i>direction inconnue, zone prudente</div>
     </div>
+    <button class="lien absents" id="membres-absents" hidden></button>
     <p class="donnees" id="donnees"></p>
     <p class="donnees" id="fond" role="status" hidden>Le fond de carte répond mal. Les caméras et les trajets marchent quand même.</p>
   </section>
@@ -74,7 +75,7 @@
 
   <section class="vue" id="vue-attente" hidden>
     <div class="entete">
-      <div><h2 id="attente-titre" tabindex="-1">Je cherche ta position…</h2><p class="sous">Autorise-la si ton téléphone le demande. Elle ne quitte pas l'app.</p></div>
+      <div><h2 id="attente-titre" tabindex="-1">Je cherche ta position…</h2><p class="sous">Autorise-la si ton téléphone le demande. Elle ne sort de l'app que si tu votes sur place.</p></div>
       <button class="rond" data-fermer aria-label="Annuler"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
     </div>
     <button class="bouton contour suite" id="attente-carte">Sur la carte</button>
@@ -216,7 +217,7 @@
       <label class="champ">Vers où elle regarde
         <span class="cadran">
           <svg viewBox="-32 -32 64 64" aria-hidden="true"><circle r="29"/><path id="ajout-cone" d="M0 0 L-16 -23 A29 29 0 0 1 16 -23 Z"/><circle class="axe" r="3"/></svg>
-          <input type="range" min="0" max="355" step="5" value="0" id="ajout-direction" aria-label="Direction en degrés, 0 au nord">
+          <input type="range" min="0" max="359" value="0" id="ajout-direction" aria-label="Direction en degrés, 0 au nord">
           <output class="num" id="ajout-degres">0°</output>
         </span>
       </label>

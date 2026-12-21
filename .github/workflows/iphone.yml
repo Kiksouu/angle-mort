@@ -34,7 +34,7 @@ jobs:
             sips -z 900 900 icone.png --out "$f" && sips -p 2732 2732 --padColor FF48B0 "$f"
           done
           PLIST=ios/App/App/Info.plist
-          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string Pour voir les caméras autour de toi et partir de ta position. Elle ne quitte pas ton téléphone." "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string Pour voir les caméras autour de toi et partir de ta position. Elle reste sur ton téléphone, sauf si tu votes sur place : elle sert alors à vérifier la distance." "$PLIST"
           # Sans ces deux textes, iOS ferme l'app quand on choisit une photo.
           /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Pour photographier une caméra que tu ajoutes ou confirmes." "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Pour joindre une photo de caméra." "$PLIST"

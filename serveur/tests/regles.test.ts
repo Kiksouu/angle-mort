@@ -63,6 +63,28 @@ describe("compte", () => {
     expect(await rpc(c, "mon_profil")).toMatchObject({ role: "utilisateur" });
   });
 
+  test("on ne change pas l'adresse fabriquée, donc on ne squatte pas un pseudo", async () => {
+    await cleo.auth.updateUser({ email: "autre@angle-mort.invalid" });
+    expect(sql("select email || coalesce(email_change, '') from auth.users u join prive.profils p using (id) where pseudo = 'Cleo'")).toBe("cleo@angle-mort.invalid");
+  });
+
+  test("un membre suspendu peut encore supprimer son compte", async () => {
+    const fin = await membre("Fin");
+    sql("update prive.profils set suspendu = true where pseudo = 'Fin'");
+    expect(await rpc(fin, "supprimer_mon_compte")).toBe("ok");
+    expect(sql("select count(*) from prive.profils where pseudo = 'Fin'")).toBe("0");
+  });
+
+  test("les votes d'un compte supprimé ne tranchent plus rien", async () => {
+    const [un, deux] = [await membre("Un"), await membre("Deux")];
+    await voter(un, "osm-node-1", false);
+    await voter(deux, "osm-node-1", false);
+    expect((await contributions(ana)).statuts).toEqual({ "osm-node-1": "masquee" });
+    await rpc(un, "supprimer_mon_compte");
+    expect((await contributions(ana)).statuts).toEqual({});
+    await rpc(deux, "supprimer_mon_compte");
+  });
+
   test("supprimer son compte efface ses votes et commentaires, garde ses caméras sans nom", async () => {
     const dan = await membre("Dan");
     const { id } = await ajouter(dan);
@@ -80,7 +102,7 @@ describe("accès", () => {
   const ACTIONS: [string, object][] = [
     ["voter", { p_camera: "osm-node-1", p_existe: true, ...ICI }],
     ["ajouter_camera", { p_lon: 5.728, p_lat: 45.19, p_type: "dome", p_direction: null, p_support: null }],
-    ["proposer_correction", { p_camera: "osm-node-1", p_type: "dome", p_direction: null, p_lon: null, p_lat: null, p_support: null }],
+    ["proposer_correction", { p_camera: "osm-node-1", p_type: "dome", p_direction: null, p_lon: null, p_lat: null, p_support: null, p_direction_inconnue: false }],
     ["commenter", { p_camera: "osm-node-1", p_texte: "x" }],
     ["aimer", { p_camera: "osm-node-1", p_oui: true }],
     ["creer_invitation", { p_usages: 1, p_jours: 7 }],
@@ -97,6 +119,7 @@ describe("accès", () => {
   test("un membre suspendu ne lit et n'écrit plus rien, même déjà connecté", async () => {
     sql("update prive.profils set suspendu = true where pseudo = 'Bob'");
     for (const [nom, args] of [...LECTURES, ...ACTIONS]) {
+      if (nom === "supprimer_mon_compte") continue; // partir reste un droit
       expect((await bob.rpc(nom, args)).error, nom).not.toBeNull();
     }
     expect((await bob.storage.from("photos").upload(`${(await bob.auth.getUser()).data.user!.id}/s.jpg`, new Blob(["x"], { type: "image/jpeg" }))).error).not.toBeNull();
@@ -117,6 +140,11 @@ describe("accès", () => {
       "file_moderation", "moderer", "mon_profil", "proposer_correction", "signaler", "supprimer_mon_compte", "verifier_invitation", "voter"]);
     expect(sql(`select string_agg(proname, ',') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')`)).toBe("verifier_invitation");
+  });
+
+  test("une fonction ajoutée plus tard n'est ouverte à personne par défaut", () => {
+    expect(sql(`begin; create function public.essai_futur() returns int language sql as 'select 1';
+      select has_function_privilege('anon', 'public.essai_futur()', 'execute') or has_function_privilege('authenticated', 'public.essai_futur()', 'execute'); rollback;`)).toMatch(/\bf\b/);
   });
 
   test("un simple membre ne modère pas et n'invite pas", async () => {
@@ -226,7 +254,7 @@ describe("ajouts et corrections", () => {
   });
 
   test("une correction s'applique à 2 confirmations sur place, pas avant", async () => {
-    const corriger = { p_camera: "osm-node-1", p_type: "fixe", p_direction: 180, p_lon: null, p_lat: null, p_support: null };
+    const corriger = { p_camera: "osm-node-1", p_type: "fixe", p_direction: 180, p_lon: null, p_lat: null, p_support: null, p_direction_inconnue: false };
     expect(await rpc(ana, "proposer_correction", corriger)).toBe("ok");
     const [p] = (await fiche(bob, "osm-node-1")).propositions;
     expect(p).toMatchObject({ direction: 180, confirmations: 0 });
@@ -242,7 +270,7 @@ describe("ajouts et corrections", () => {
   });
 
   test("une correction de position déplace l'endroit où l'on vote, sans pouvoir sauter la ville", async () => {
-    const deplacer = (p_lon: number) => rpc(ana, "proposer_correction", { p_camera: "osm-node-1", p_type: null, p_direction: null, p_lon, p_lat: 45.1905, p_support: null });
+    const deplacer = (p_lon: number) => rpc(ana, "proposer_correction", { p_camera: "osm-node-1", p_type: null, p_direction: null, p_lon, p_lat: 45.1905, p_support: null, p_direction_inconnue: false });
     expect(await deplacer(5.74)).toBe("trop_loin");
     expect(await deplacer(5.7280)).toBe("ok");
     const [p] = (await rpc<any>(modo, "file_moderation")).propositions;
@@ -252,7 +280,44 @@ describe("ajouts et corrections", () => {
   });
 
   test("une correction vide est refusée", async () => {
-    expect(await rpc(ana, "proposer_correction", { p_camera: "osm-node-1", p_type: null, p_direction: null, p_lon: null, p_lat: null, p_support: null })).toBe("invalide");
+    expect(await rpc(ana, "proposer_correction", { p_camera: "osm-node-1", p_type: null, p_direction: null, p_lon: null, p_lat: null, p_support: null, p_direction_inconnue: false })).toBe("invalide");
+  });
+
+  test("on peut dire qu'une direction est fausse sans connaître la bonne", async () => {
+    const proposer = (p_direction: number | null) =>
+      rpc(ana, "proposer_correction", { p_camera: "osm-node-1", p_type: null, p_direction, p_lon: null, p_lat: null, p_support: null, p_direction_inconnue: true });
+    expect(await proposer(90)).toBe("invalide");
+    expect(await proposer(null)).toBe("ok");
+    const [p] = (await rpc<any>(modo, "file_moderation")).propositions;
+    expect(p.direction_inconnue).toBe(true);
+    await rpc(modo, "moderer", { p_objet: "proposition", p_cible: p.id, p_decision: "accepter" });
+    expect((await contributions(bob)).corrections).toMatchObject([{ camera: "osm-node-1", direction: null, direction_inconnue: true }]);
+  });
+
+  test("un modérateur voit ce qui est caché et corrigé, et peut revenir en arrière", async () => {
+    const file = () => rpc<any>(modo, "file_moderation");
+    await voter(ana, "osm-node-1", false);
+    await voter(bob, "osm-node-1", false);
+    await rpc(modo, "moderer", { p_objet: "camera", p_cible: "osm-node-2", p_decision: "retiree" });
+    expect((await file()).cachees).toMatchObject([
+      { id: "osm-node-1", statut: "masquee", par_moderateur: false, lon: 5.7275, non: 2 }, { id: "osm-node-2", statut: "retiree", par_moderateur: true }]);
+    await rpc(modo, "moderer", { p_objet: "camera", p_cible: "osm-node-1", p_decision: "verifiee" });
+    await rpc(modo, "moderer", { p_objet: "camera", p_cible: "osm-node-2", p_decision: "votes" });
+    expect((await file()).cachees).toEqual([]);
+
+    await rpc(ana, "proposer_correction", { p_camera: "osm-node-1", p_type: "dome", p_direction: null, p_lon: null, p_lat: null, p_support: null, p_direction_inconnue: false });
+    const { id } = (await file()).propositions[0];
+    await rpc(modo, "moderer", { p_objet: "proposition", p_cible: id, p_decision: "accepter" });
+    expect((await file()).appliquees).toMatchObject([{ id, camera: "osm-node-1", type: "dome" }]);
+    expect(await rpc(modo, "moderer", { p_objet: "proposition", p_cible: id, p_decision: "annuler" })).toBe("ok");
+    expect((await contributions(bob)).corrections).toEqual([]);
+    expect((await file()).appliquees).toEqual([]);
+  });
+
+  test("une caméra masquée par des votes n'empêche pas de la rajouter", async () => {
+    const { id } = await ajouter(ana);
+    sql(`insert into prive.etats (camera, statut) values ('${id}', 'masquee')`);
+    expect((await ajouter(bob)).resultat).toBe("ok");
   });
 });
 
@@ -312,6 +377,31 @@ describe("photos", () => {
     expect((await fiche(bob, "osm-node-1")).photos).toEqual([chemin]);
   });
 
+  test("remplacer le fichier d'une photo validée ne la rend pas visible", async () => {
+    const chemin = `${await moi(ana)}/b.jpg`;
+    const depot = ana.storage.from("photos");
+    await depot.upload(chemin, image());
+    await rpc(ana, "ajouter_photo", { p_camera: "osm-node-1", p_chemin: chemin });
+    const [p] = (await rpc<any>(modo, "file_moderation")).photos;
+    const { data: lien } = await depot.createSignedUploadUrl(`${await moi(ana)}/libre.jpg`);
+    expect(lien).not.toBeNull();
+    await rpc(modo, "moderer", { p_objet: "photo", p_cible: p.id, p_decision: "valider" });
+    await depot.remove([chemin]);
+    expect((await fiche(bob, "osm-node-1")).photos).toEqual([]);
+    expect((await depot.upload(chemin, image())).error).not.toBeNull();
+    // Même si un fichier revenait à cet endroit par un autre chemin, il ne serait pas celui qu'on a validé.
+    sql(`insert into storage.objects (bucket_id, name, owner_id) values ('photos', '${chemin}', '${await moi(ana)}')`);
+    expect((await bob.storage.from("photos").createSignedUrl(chemin, 60)).error).not.toBeNull();
+    expect((await fiche(bob, "osm-node-1")).photos).toEqual([]);
+  });
+
+  test("effacer ses photos ne remet pas le compteur du jour à zéro", async () => {
+    sql(`insert into prive.photos (camera, auteur, chemin, objet) select 'osm-node-1', id, id || '/q' || n || '.jpg', gen_random_uuid() from prive.profils, generate_series(1, 20) n where pseudo = 'Ana'`);
+    expect((await ana.storage.from("photos").upload(`${await moi(ana)}/de-trop.jpg`, image())).error).not.toBeNull();
+    sql(`insert into storage.objects (bucket_id, name, owner_id) values ('photos', '${await moi(ana)}/force.jpg', '${await moi(ana)}')`);
+    expect(await rpc(ana, "ajouter_photo", { p_camera: "osm-node-1", p_chemin: `${await moi(ana)}/force.jpg` })).toBe("trop");
+  });
+
   test("ni dossier d'autrui, ni photo d'autrui, ni autre format", async () => {
     const chezBob = `${await moi(bob)}/vol.jpg`;
     expect((await ana.storage.from("photos").upload(chezBob, image())).error).not.toBeNull();
@@ -340,6 +430,20 @@ describe("administration", () => {
     expect((await compte(admin, "Bob", "moderateur")).data).toBe("ok");
     expect((await compte(admin, "Bob", "utilisateur")).data).toBe("ok");
     expect((await compte(admin, "Admin", "suspendre")).data).toBe("interdit");
+  });
+
+  test("suspendre coupe aussi les invitations et les votes de la personne", async () => {
+    const vil = await membre("Vil", "moderateur");
+    const code = await rpc<string>(vil, "creer_invitation", { p_usages: 50, p_jours: 90 });
+    await voter(vil, "osm-node-1", false);
+    await voter(bob, "osm-node-1", false);
+    expect((await contributions(ana)).statuts).toEqual({ "osm-node-1": "masquee" });
+    const decider = (p_decision: string) => rpc(admin, "moderer", { p_objet: "compte", p_cible: "Vil", p_decision });
+    expect(await decider("suspendre")).toBe("ok");
+    expect((await contributions(ana)).statuts).toEqual({});
+    expect((await inscrire(client(), "Retour", code)).error).not.toBeNull();
+    expect(await decider("retablir")).toBe("ok");
+    expect((await contributions(ana)).statuts).toEqual({ "osm-node-1": "masquee" });
   });
 
   test("chaque décision laisse une trace", async () => {
