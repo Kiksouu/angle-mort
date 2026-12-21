@@ -127,7 +127,7 @@ create table prive.signalements (
 create table prive.photos (
   id uuid primary key default gen_random_uuid(),
   camera text not null,
-  auteur uuid references prive.profils on delete set null,
+  auteur uuid not null references prive.profils on delete cascade,
   chemin text not null unique,
   statut text not null default 'attente' check (statut in ('attente', 'validee', 'refusee')),
   cree_le timestamptz not null default now()

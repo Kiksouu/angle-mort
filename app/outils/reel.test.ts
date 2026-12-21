@@ -1,12 +1,13 @@
 // Épreuve sur un vrai paquet : PAQUET=chemin/vers/version npx vitest run --config outils/vitest.config.ts
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { distance } from "../src/geo";
+import { distance, versLonLat, versXY } from "../src/geo";
 import { calculer, ErreurTrajet } from "../src/itineraire";
 import type { LonLat, Paquet } from "../src/paquet";
 import { plusProcheLibre } from "../src/placer";
 import { dansLaVille, preparer } from "../src/ville";
-import { morceauxFilmes } from "../src/zones";
+import { lireBatiments, zoneDe } from "../src/vision";
+import { IndexZones, morceauxFilmes } from "../src/zones";
 
 const lire = (f: string) => JSON.parse(readFileSync(`${process.env.PAQUET}/${f}`, "utf8"));
 const paquet = {
@@ -79,4 +80,31 @@ test("« Où me placer » depuis 200 caméras : toujours un point vraiment libre
     }
   }
   noter("placer : le plus lent (ms)", Math.round(lent), "| distance moyenne", Math.round(total / cameras.length), "m | sans réponse", sans, "| caméra hors contour", dehors, "| point sans rue", hors);
+}, 600_000);
+
+test("les zones calculées sur le téléphone recouvrent celles du pipeline", () => {
+  const batiments = lireBatiments(lire("batiments.json"));
+  let vus = 0;
+  let points = 0;
+  let enPlus = 0;
+  let lent = 0;
+  paquet.zones.features.forEach((z, i) => {
+    if (i % 5 || z.properties.confiance.startsWith("modele")) return;
+    const { camera, point } = ville.fiches.get(z.properties.id)!;
+    const debut = performance.now();
+    const ici = new IndexZones({ type: "FeatureCollection", features: [zoneDe(camera, point, batiments)] });
+    lent = Math.max(lent, performance.now() - debut);
+    const la = new IndexZones({ type: "FeatureCollection", features: [z] });
+    for (let k = 0; k < 60; k++) {
+      const [r, cap] = [Math.sqrt(hasard()) * z.properties.portee_m, hasard() * 2 * Math.PI];
+      const [x, y] = versXY(point);
+      const p = versLonLat([x + r * Math.sin(cap), y + r * Math.cos(cap)]);
+      const pipeline = la.en(p).length > 0;
+      // Un mètre de tolérance : les deux balayages n'ont pas les mêmes rayons.
+      if (pipeline && la.en(p, 0).length) { points++; if (ici.en(p, 1).length) vus++; }
+      else if (ici.en(p).length) enPlus++;
+    }
+  });
+  noter("zones du téléphone : couvrent", ((100 * vus) / points).toFixed(1), "% de celles du pipeline, en plus", ((100 * enPlus) / points).toFixed(1), "% | la plus lente (ms)", Math.round(lent));
+  expect(vus / points).toBeGreaterThan(0.98);
 }, 600_000);

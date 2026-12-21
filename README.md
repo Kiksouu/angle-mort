@@ -23,6 +23,8 @@ L'app lit les données dans `dist/paquet`, que construit le [pipeline](pipeline/
 | Dossier | Contenu |
 |---|---|
 | `app/` | l'app web |
+| `serveur/` | la base des membres : comptes, ajouts, votes, modération (Supabase) |
+| `iphone/` | l'emballage iPhone, compilé par `iphone.yml` et publié dans les versions |
 | `pipeline/` | la construction nocturne des données |
 
 Essais sur les vraies données, après `npm run build` :
@@ -39,3 +41,20 @@ Deux workflows publient sur la branche `gh-pages` : `app.yml` à chaque changeme
 nocturne : sans données, l'app affiche un écran de panne.
 
 Données © contributeurs OpenStreetMap, sous licence ODbL.
+
+## Membres
+
+Sans compte, l'app ne contacte jamais le serveur des membres. Avec un compte, sur invitation, on ajoute
+et corrige des caméras, on vote à moins de 20 m, on commente. La position envoyée pour voter sert à
+vérifier la distance et n'est pas gardée. Rien de tout cela n'entre dans ce dépôt ni dans les données
+publiques.
+
+```
+cd serveur
+npm ci
+npx supabase start
+npm test
+```
+
+Pour ouvrir les comptes : créer un projet Supabase, y appliquer `serveur/supabase/migrations`, puis
+mettre son adresse et sa clé publique dans `app/.env.production`.

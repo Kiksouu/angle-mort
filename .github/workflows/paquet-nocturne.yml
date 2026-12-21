@@ -13,9 +13,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: publication
-
 jobs:
   construire:
     runs-on: ubuntu-latest
@@ -42,6 +39,38 @@ jobs:
             [ "$essai" = 3 ] || sleep 600
           done
           exit 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquet
+          path: dist/paquet
+          retention-days: 1
+
+      # Un projet Supabase gratuit s'endort après une semaine sans visite.
+      - name: Garder le serveur des membres éveillé
+        if: always()
+        run: |
+          . app/.env.production
+          [ -z "$VITE_SUPABASE_URL" ] || curl -fsS -o /dev/null -X POST "$VITE_SUPABASE_URL/rest/v1/rpc/verifier_invitation" \
+            -H "apikey: $VITE_SUPABASE_KEY" -H 'content-type: application/json' -d '{"p_code":"eveil","p_pseudo":"eveil"}'
+
+  # À part, car la construction dure : seule cette étape courte fait attendre une publication de l'app.
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: publication
+    steps:
+      - uses: actions/checkout@v4
+
+      # L'app a pu être publiée pendant la construction : on repart du site tel qu'il est maintenant.
+      - run: bash tools/restaurer-site.sh && rm -rf dist/paquet
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: paquet
+          path: dist/paquet
 
       - name: Garder les 7 dernières versions
         run: ls -d dist/paquet/*/ | sort | head -n -7 | xargs -r rm -r

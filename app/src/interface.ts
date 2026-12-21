@@ -1,5 +1,6 @@
 // Les écrans : une feuille au bas de la carte, une vue à la fois.
 import type { Carte } from "./carte";
+import { Communaute } from "./communaute";
 import { distance } from "./geo";
 import { calculer, ErreurTrajet } from "./itineraire";
 import type { LonLat } from "./paquet";
@@ -10,7 +11,7 @@ import * as textes from "./textes";
 import { dansLaVille, type FicheCamera, type Ville } from "./ville";
 import { morceauxFilmes, zonesTraversees } from "./zones";
 
-type Vue = "accueil" | "recherche" | "attente" | "choix" | "itineraire" | "placer" | "fiche";
+type Vue = "accueil" | "recherche" | "attente" | "choix" | "itineraire" | "placer" | "fiche" | "compte" | "ajout" | "moderation";
 /** Ce qu'un lieu choisi va servir à faire. */
 type But = "depart" | "arrivee" | "placer";
 
@@ -41,19 +42,47 @@ export class Interface {
   /** Change à chaque écran : une réponse du GPS arrivée trop tard ne reprend pas la main. */
   private jeton = 0;
   private minuterieAvis = 0;
+  private communaute: Communaute;
   private calcul = false;
   private fiche: FicheCamera | null = null;
   private minuterie = 0;
 
   constructor(private ville: Ville, private carte: Carte) {
     const { manifest } = ville.paquet;
-    $("total").textContent = manifest.cameras.toLocaleString("fr-FR");
+    this.compter();
     $("compteur").hidden = false;
     $("donnees").textContent =
       `Données du ${textes.dateDonnees(manifest.construit_le)}.` +
       (manifest.defauts_calibres ? "" : " Les zones sont estimées, pas mesurées : une caméra peut voir plus loin.");
     this.brancher();
+    this.communaute = new Communaute(ville.paquet, ville, carte, {
+      montrer: (vue) => this.montrer(vue),
+      vue: () => this.vue,
+      ouvrirFiche: (fiche) => this.ouvrirFiche(fiche),
+      avertir: (message) => this.avertir(message),
+      position: () => this.gps.demander(),
+      changerVille: (nouvelle) => this.changerVille(nouvelle),
+    });
     this.montrer("accueil");
+  }
+
+  private compter(): void {
+    $("total").textContent = this.ville.fiches.size.toLocaleString("fr-FR");
+  }
+
+  /** Les ajouts des membres viennent d'être fondus dans la carte : ce qui est affiché se recalcule. */
+  private changerVille(ville: Ville): void {
+    this.ville = ville;
+    this.carte.changerVille(ville);
+    this.compter();
+    if (this.vue === "accueil") this.accueil();
+    if (this.vue === "itineraire") this.tracer(false);
+    if (this.vue === "placer" && this.lieuPlacer) this.placer(this.lieuPlacer, this.precisionPlacer, false);
+    if (this.fiche) {
+      const fiche = ville.fiches.get(this.fiche.camera.id);
+      if (fiche) this.decrire(fiche);
+      else this.montrer("accueil");
+    }
   }
 
   panneDuFond(): void {
@@ -121,6 +150,8 @@ export class Interface {
     this.vue = vue;
     this.jeton++;
     document.body.classList.toggle("cherche", vue === "recherche");
+    $("viseur").hidden = vue !== "ajout";
+    if (vue !== "ajout") this.carte.apercu(null);
     document.querySelectorAll<HTMLElement>(".vue").forEach((v) => (v.hidden = v.id !== `vue-${vue}`));
     presser("mode-itineraire", vue === "itineraire");
     presser("mode-placer", vue === "placer");
@@ -150,7 +181,8 @@ export class Interface {
   }
 
   private appui(point: LonLat, fiche: FicheCamera | null): void {
-    if (this.vue === "choix") void this.choisir(this.but, { nom: "Point sur la carte", point });
+    if (this.vue === "ajout") this.carte.viser(point);
+    else if (this.vue === "choix") void this.choisir(this.but, { nom: "Point sur la carte", point });
     else if (fiche && this.vue !== "itineraire" && this.vue !== "placer") this.ouvrirFiche(fiche);
   }
 
@@ -370,8 +402,15 @@ export class Interface {
   private ouvrirFiche(fiche: FicheCamera): void {
     const { calcul } = this;
     this.montrer("fiche");
-    this.fiche = fiche;
     this.calcul = calcul;
+    this.decrire(fiche);
+    this.carte.cadrer([fiche.point]);
+    this.communaute.surFiche(fiche);
+  }
+
+  private decrire(fiche: FicheCamera): void {
+    const { calcul } = this;
+    this.fiche = fiche;
     const { camera, zone } = fiche;
     $("fiche-icone").setAttribute("href", `icons.svg#${ICONES[camera.type]}`);
     $("fiche-titre").textContent = textes.typeCamera(camera);
@@ -391,7 +430,6 @@ export class Interface {
     );
     presser("calcul", calcul);
     this.carte.selection(fiche, calcul);
-    this.carte.cadrer([fiche.point]);
   }
 
   private basculerCalcul(): void {

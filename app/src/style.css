@@ -226,3 +226,62 @@ body.sans-outils .outils, body.sans-3d #vue3d { display: none; }
 .panne p { max-width: 34ch; line-height: 1.45; }
 .panne .bouton { max-width: 260px; }
 body.sans-carte .haut, body.sans-carte .outils, body.sans-carte .feuille { display: none; }
+
+/* Membres */
+.vote h3, .bloc h3 { font-family: var(--display); font-size: 18px; font-weight: 800; margin: 4px 0 8px; }
+.rangee .saisie { margin: 0; }
+.vote .boutons { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vote .boutons .bouton { height: 48px; font-size: 17px; }
+.vote .boutons .oui { background: var(--bleu); }
+.social { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 12px; }
+.social .pastille { height: 44px; }
+label.pastille { cursor: pointer; }
+label.pastille:focus-within { outline: 3px solid var(--bleu); outline-offset: 2px; }
+.commentaire { border-top: 1.5px solid var(--papier-ombre); padding: 10px 0; font-size: 14px; line-height: 1.4; }
+.commentaire b { font-weight: 700; }
+.commentaire time { color: var(--nuit-doux); font-size: 12px; margin-left: 6px; }
+.commentaire p { overflow-wrap: anywhere; }
+.commentaire .lien { margin: 0; min-height: 32px; padding: 0 8px; font-size: 12px; float: right; }
+.photos { display: grid; grid-auto-flow: column; grid-auto-columns: 78%; gap: 10px; overflow-x: auto; }
+.photos img, .attente img { width: 100%; border: var(--trait) solid var(--nuit); border-radius: 14px; }
+.photos img { height: 200px; object-fit: cover; }
+.attente img { margin-bottom: 12px; }
+.envoi { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.envoi .saisie { margin: 0; }
+.envoi .bouton { width: auto; height: 50px; padding: 0 18px; font-size: 16px; }
+.lien { min-height: 44px; padding: 0 12px; margin: 8px auto 0; display: block; background: none; border: 0; font-size: 14px; font-weight: 700; color: var(--bleu); text-decoration: underline; }
+.formulaire { margin-top: 14px; }
+.code { font-size: 22px; letter-spacing: .02em; user-select: all; }
+
+.choix { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.choix button { border: var(--trait) solid var(--nuit); border-radius: 14px; background: var(--papier); padding: 10px 4px; display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+.choix button[aria-pressed="true"] { background: var(--rose); }
+.choix .ico { width: 28px; height: 28px; }
+.champ { display: grid; gap: 6px; margin-bottom: 14px; font-size: 14px; font-weight: 700; }
+.champ .saisie { margin: 0; }
+.champ input[type="file"] { font: inherit; font-weight: 600; }
+.case { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: -8px 0 8px; font-size: 14px; font-weight: 600; }
+.case input { width: 22px; height: 22px; accent-color: var(--bleu); }
+.cadran { display: flex; align-items: center; gap: 14px; }
+.cadran svg { width: 64px; height: 64px; flex: none; }
+.cadran input { flex: 1; accent-color: var(--rose); }
+.cadran input { height: 36px; }
+.cadran output { min-width: 42px; text-align: right; }
+.cadran circle { fill: none; stroke: var(--nuit); stroke-width: 2; }
+.cadran .axe { fill: var(--nuit); }
+.cadran path { fill: var(--rose); stroke: var(--nuit); stroke-width: 1.5; }
+
+.attente { border: var(--trait) solid var(--nuit); border-radius: 16px; padding: 12px 14px; margin-top: 12px; }
+.attente p { font-size: 14px; line-height: 1.4; color: var(--nuit-doux); margin: 4px 0 12px; }
+.attente .ligne { display: flex; gap: 8px; align-items: center; }
+.attente .ligne .bouton { height: 42px; font-size: 15px; width: auto; padding: 0 16px; }
+/* Les actions qui suppriment restent isolées par un vide franc. */
+.attente .ligne .detruire { margin-left: auto; background: transparent; color: var(--nuit); border: var(--trait) solid var(--nuit); }
+.attente .ligne .detruire:hover { background: var(--rose); }
+
+.rond.ajouter { background: var(--rose); }
+.bar .rond { margin-left: 4px; }
+/* Au milieu de la carte encore visible au-dessus de la feuille. */
+.viseur { position: absolute; z-index: 2; left: 50%; top: calc((100% - var(--feuille, 300px) + 200px) / 2); width: 44px; height: 44px; margin: -22px 0 0 -22px; pointer-events: none; border: 3px solid var(--nuit); border-radius: 50%; box-shadow: 0 0 0 2px var(--papier), inset 0 0 0 2px var(--papier); }
+.viseur::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: var(--rose); border: 2px solid var(--nuit); }
+@media (min-width: 720px), (max-height: 500px) and (min-width: 560px) { .viseur { left: calc(50% + 200px); top: 58%; } }

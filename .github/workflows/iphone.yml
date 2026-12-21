@@ -35,6 +35,9 @@ jobs:
           done
           PLIST=ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string Pour voir les caméras autour de toi et partir de ta position. Elle ne quitte pas ton téléphone." "$PLIST"
+          # Sans ces deux textes, iOS ferme l'app quand on choisit une photo.
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Pour photographier une caméra que tu ajoutes ou confirmes." "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Pour joindre une photo de caméra." "$PLIST"
           /usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion fr" "$PLIST"
 
       - name: Compiler sans signature

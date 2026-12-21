@@ -17,6 +17,7 @@
 <header class="bar">
   <h1 class="logo" aria-label="Angle Mort"><span class="contre" aria-hidden="true">ANGLE<br>MORT</span><span class="encre" aria-hidden="true">ANGLE<br>MORT</span></h1>
   <p class="compteur" id="compteur" hidden><b class="num" id="total"></b>caméras relevées <br>Grenoble · SMH</p>
+  <button class="rond" id="compte" aria-label="Mon compte" hidden><svg class="ico" aria-hidden="true"><use href="icons.svg#compte"/></svg></button>
 </header>
 
 <div class="haut" id="haut">
@@ -31,7 +32,10 @@
 <div class="outils">
   <button class="rond" id="vue3d" aria-pressed="false" aria-label="Vue 3D"><svg class="ico" aria-hidden="true"><use href="icons.svg#vue-3d"/></svg></button>
   <button class="rond" id="ma-position" aria-label="Ma position"><svg class="ico" aria-hidden="true"><use href="icons.svg#localiser"/></svg></button>
+  <button class="rond ajouter" id="ajouter" aria-label="Ajouter une caméra" hidden><svg class="ico" aria-hidden="true"><use href="icons.svg#ajouter"/></svg></button>
 </div>
+
+<div class="viseur" id="viseur" aria-hidden="true" hidden></div>
 
 <p class="avis" id="avis" role="status" hidden></p>
 
@@ -126,6 +130,120 @@
     <p class="doute" id="fiche-doute" hidden></p>
     <div class="origine" id="fiche-origine"><strong></strong><span></span></div>
     <dl class="details" id="fiche-details"></dl>
+    <button class="bouton contour" id="fiche-connexion" hidden>Voter ou commenter</button>
+    <div id="fiche-membres" hidden>
+      <div class="vote">
+        <h3>Elle existe vraiment ?</h3>
+        <p class="sous" id="vote-compte"></p>
+        <div class="boutons" id="vote-boutons">
+          <button class="bouton oui" id="vote-oui"><svg class="ico" aria-hidden="true"><use href="icons.svg#oui"/></svg>Oui</button>
+          <button class="bouton" id="vote-non"><svg class="ico" aria-hidden="true"><use href="icons.svg#non"/></svg>Non</button>
+        </div>
+        <p class="aide" id="vote-aide"></p>
+      </div>
+      <div class="social">
+        <button class="pastille" id="aimer" aria-pressed="false" aria-label="J'aime"><svg class="ico" aria-hidden="true"><use href="icons.svg#like"/></svg><span class="num" id="aimes"></span></button>
+        <label class="pastille"><svg class="ico" aria-hidden="true"><use href="icons.svg#photo"/></svg>Photo<input class="sr" type="file" accept="image/*" id="fiche-photo"></label>
+        <button class="pastille" id="corriger"><svg class="ico" aria-hidden="true"><use href="icons.svg#direction"/></svg>Corriger</button>
+        <button class="pastille" id="fiche-retirer" hidden><svg class="ico" aria-hidden="true"><use href="icons.svg#retirer"/></svg>Retirer</button>
+      </div>
+      <div id="propositions"></div>
+      <div class="photos" id="photos"></div>
+      <div class="bloc">
+        <h3>Commentaires</h3>
+        <form class="envoi" id="commenter">
+          <input class="saisie" id="commentaire" maxlength="500" placeholder="Ce que tu as vu" aria-label="Ton commentaire" autocomplete="off">
+          <button class="bouton" id="commenter-envoyer">Envoyer</button>
+        </form>
+        <div id="commentaires"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="vue" id="vue-compte" hidden>
+    <div class="entete">
+      <div><h2 id="compte-titre" tabindex="-1"></h2><p class="sous" id="compte-sous"></p></div>
+      <button class="rond" data-fermer aria-label="Fermer le compte"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
+    </div>
+    <form class="formulaire" id="compte-formulaire">
+      <label class="champ" id="compte-code-champ">Code d'invitation
+        <input class="saisie" id="compte-code" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </label>
+      <label class="champ">Pseudo
+        <input class="saisie" id="compte-pseudo" required maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
+      </label>
+      <label class="champ">Mot de passe
+        <input class="saisie" id="compte-passe" type="password" required>
+      </label>
+      <button class="bouton bleu" id="compte-entrer"></button>
+      <button class="lien" type="button" id="compte-autre"></button>
+    </form>
+    <div id="compte-connecte" hidden>
+      <button class="bouton bleu suite" id="compte-moderation"><svg class="ico" aria-hidden="true"><use href="icons.svg#moderation"/></svg>Modération</button>
+      <button class="bouton contour suite" id="compte-inviter">Créer une invitation</button>
+      <div class="origine" id="invitation-bloc" hidden><strong class="code" id="invitation"></strong><span>Pour une seule personne, pendant 7 jours. Envoie-lui ce code en privé.</span></div>
+      <form class="formulaire" id="membre-formulaire">
+        <label class="champ">Gérer un membre
+          <input class="saisie" id="membre-pseudo" required maxlength="20" placeholder="Son pseudo" autocomplete="off" autocapitalize="none" spellcheck="false">
+        </label>
+        <div class="rangee">
+          <select class="saisie" id="membre-decision" aria-label="Décision">
+            <option value="suspendre">Suspendre</option>
+            <option value="retablir">Rétablir</option>
+            <option value="moderateur">Nommer modérateur</option>
+            <option value="utilisateur">Retirer la modération</option>
+          </select>
+          <button class="bouton" id="membre-envoyer">Appliquer</button>
+        </div>
+      </form>
+      <button class="bouton contour suite" id="compte-sortir">Me déconnecter</button>
+      <button class="lien" id="compte-supprimer">Supprimer mon compte</button>
+    </div>
+  </section>
+
+  <section class="vue" id="vue-ajout" hidden>
+    <div class="entete">
+      <div><h2 id="ajout-titre" tabindex="-1"></h2><p class="sous" id="ajout-sous"></p></div>
+      <button class="rond" data-fermer aria-label="Annuler"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
+    </div>
+    <div class="choix" id="ajout-types" role="group" aria-label="Type de caméra">
+      <button type="button" aria-pressed="false" data-type="fixe"><svg class="ico" aria-hidden="true"><use href="icons.svg#cam-fixe"/></svg>Fixe</button>
+      <button type="button" aria-pressed="false" data-type="dome"><svg class="ico" aria-hidden="true"><use href="icons.svg#cam-dome"/></svg>Dôme</button>
+      <button type="button" aria-pressed="false" data-type="rotative"><svg class="ico" aria-hidden="true"><use href="icons.svg#cam-rotative"/></svg>Rotative</button>
+      <button type="button" aria-pressed="false" data-type="panoramique"><svg class="ico" aria-hidden="true"><use href="icons.svg#cam-panoramique"/></svg>Panoramique</button>
+    </div>
+    <div id="ajout-orientation">
+      <label class="champ">Vers où elle regarde
+        <span class="cadran">
+          <svg viewBox="-32 -32 64 64" aria-hidden="true"><circle r="29"/><path id="ajout-cone" d="M0 0 L-16 -23 A29 29 0 0 1 16 -23 Z"/><circle class="axe" r="3"/></svg>
+          <input type="range" min="0" max="355" step="5" value="0" id="ajout-direction" aria-label="Direction en degrés, 0 au nord">
+          <output class="num" id="ajout-degres">0°</output>
+        </span>
+      </label>
+      <label class="case"><input type="checkbox" id="ajout-ignoree">Je ne sais pas</label>
+    </div>
+    <label class="champ">Posée sur
+      <select class="saisie" id="ajout-support">
+        <option value="">Je ne sais pas</option>
+        <option value="mur">Un mur</option>
+        <option value="poteau">Un poteau</option>
+        <option value="lampadaire">Un lampadaire</option>
+        <option value="feu de circulation">Un feu de circulation</option>
+        <option value="plafond">Un plafond</option>
+      </select>
+    </label>
+    <label class="champ" id="ajout-photo-champ">Photo, si tu en as une
+      <input type="file" accept="image/*" id="ajout-photo">
+    </label>
+    <button class="bouton bleu" id="ajout-envoyer"></button>
+  </section>
+
+  <section class="vue" id="vue-moderation" hidden>
+    <div class="entete">
+      <div><h2 tabindex="-1">Modération</h2><p class="sous" id="moderation-sous" role="status"></p></div>
+      <button class="rond" data-fermer aria-label="Fermer la modération"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
+    </div>
+    <div id="attentes"></div>
   </section>
 </main>
 

@@ -1,8 +1,11 @@
 // Toutes les phrases qui dépendent des données.
-import type { ErreurPaquet, Camera, Zone } from "./paquet";
+import { distance } from "./geo";
+import type { ErreurPaquet, Camera, TypeCamera, Zone } from "./paquet";
 import type { ErreurTrajet, Trajet } from "./itineraire";
 import type { HorsChamp } from "./placer";
 import type { EtatPosition, PositionConnue } from "./position";
+import type { ErreurServeur, Proposition, Saisie } from "./serveur";
+import type { FicheCamera } from "./ville";
 
 export const PRECISION_CORRECTE_M = 50;
 
@@ -71,7 +74,12 @@ const SOURCES: Record<Camera["source"], string> = {
   raa: "Déclarée en préfecture",
   communaute: "Ajoutée par un utilisateur",
 };
-export const source = (c: Camera): string => SOURCES[c.source];
+const STATUTS: Record<string, string> = { verifiee: " · vérifiée", a_confirmer: " · à confirmer" };
+export const source = (c: Camera): string => {
+  // Une caméra OSM que personne n'a votée n'a rien de particulier à dire.
+  const statut = c.source === "communaute" || c.statut === "verifiee" ? STATUTS[c.statut] ?? "" : "";
+  return SOURCES[c.source] + statut;
+};
 
 export const doute = (c: Camera): string | null =>
   c.exterieur_sur ? null : "Peut-être à l'intérieur : la fiche OpenStreetMap ne le dit pas.";
@@ -115,3 +123,66 @@ export const metres = (m: number): string => (m < 1000 ? `${Math.round(m)} m` : 
 
 export const dateDonnees = (iso: string): string =>
   new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+// ——— Membres ———
+
+export const SERVEUR: Record<ErreurServeur["raison"], string> = {
+  reseau: "Le serveur des membres ne répond pas. Réessaie dans un moment.",
+  acces: "Ce compte n'a pas accès. Reconnecte-toi, ou demande à un modérateur.",
+  identifiants: "Pseudo ou mot de passe incorrect.",
+  trop_essais: "Trop d'essais. Attends quelques minutes.",
+  code: "Ce code d'invitation est faux, déjà utilisé ou expiré.",
+  pseudo: "Pseudo : 2 à 20 lettres, chiffres, tirets, sans accent ni espace.",
+  pris: "Ce pseudo est déjà pris.",
+};
+
+/** Refus ordinaires renvoyés par les fonctions du serveur. */
+export const REFUS: Record<string, string> = {
+  loin: "Rapproche-toi : il faut être à moins de 20 m de la caméra.",
+  imprecis: "Ta position n'est pas assez précise. Réessaie à ciel ouvert.",
+  deja: "Tu l'as déjà fait.",
+  auteur: "C'est ta propre contribution : aux autres de confirmer.",
+  inconnue: "Cette caméra n'existe plus, ou n'est pas encore connue du serveur.",
+  hors_ville: "Cet endroit est hors de Grenoble et Saint-Martin-d'Hères.",
+  doublon: "Une caméra a déjà été ajoutée à cet endroit.",
+  trop: "C'est beaucoup pour une journée. Reprends demain.",
+  trop_loin: "C'est trop loin de la caméra. Ajoute plutôt une nouvelle caméra.",
+  invalide: "Il manque quelque chose, ou c'est trop long.",
+  interdit: "Tu n'as pas le droit de changer ce compte.",
+  photo: "La photo n'est pas partie. Réessaie, ou attends demain si tu en as déjà envoyé beaucoup.",
+};
+
+export function votes(oui: number, non: number): string {
+  if (!oui && !non) return "Personne n'a encore voté.";
+  return `${oui} oui, ${non} non ces 3 derniers mois.`;
+}
+
+export function ilYA(iso: string, maintenant: number): string {
+  const minutes = Math.max(0, Math.floor((maintenant - Date.parse(iso)) / 60_000));
+  if (minutes < 1) return "à l'instant";
+  if (minutes < 60) return `il y a ${minutes} min`;
+  if (minutes < 1440) return `il y a ${Math.floor(minutes / 60)} h`;
+  return `il y a ${Math.floor(minutes / 1440)} j`;
+}
+
+const TYPES_COURTS: Record<TypeCamera, string> = { fixe: "fixe", dome: "dôme", rotative: "rotative", panoramique: "panoramique", inconnu: "type inconnu" };
+
+/** « Direction 40° → 95°. Déplacée de 12 m. » */
+export function correction(p: Pick<Proposition, "type" | "direction" | "lon" | "lat" | "support">, camera: Camera | null, depuis?: [number, number]): string {
+  const phrases: string[] = [];
+  if (p.type) phrases.push(`Type : ${camera ? `${TYPES_COURTS[camera.type]} → ` : ""}${TYPES_COURTS[p.type]}.`);
+  if (p.direction !== null) phrases.push(`Direction : ${camera ? `${camera.direction === null ? "inconnue" : `${Math.round(camera.direction)}°`} → ` : ""}${Math.round(p.direction)}°.`);
+  if (p.lon !== null && p.lat !== null) phrases.push(depuis ? `Déplacée de ${metres(distance(depuis, [p.lon, p.lat]))}.` : "Emplacement déplacé.");
+  if (p.support) phrases.push(`Support : ${p.support}.`);
+  return phrases.join(" ");
+}
+
+/** Ce qui diffère de la caméra actuelle, null si rien. En dessous de 1 m, le viseur n'a pas bougé. */
+export function changements(s: Saisie, { camera, point }: FicheCamera): Partial<Saisie> | null {
+  const c: Partial<Saisie> = {};
+  if (s.type !== camera.type) c.type = s.type;
+  if (s.direction !== null && s.direction !== camera.direction) c.direction = s.direction;
+  if (s.support && s.support !== camera.support) c.support = s.support;
+  if (distance(s.point, point) >= 1) c.point = s.point;
+  return Object.keys(c).length ? c : null;
+}

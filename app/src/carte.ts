@@ -30,6 +30,39 @@ type Traces = { principal: LonLat[]; approches: LonLat[][]; filmes: LonLat[][]; 
 export class Carte {
   private constructor(private map: maplibregl.Map, private ville: Ville) {}
 
+  /** Redessine caméras et zones après une fusion avec les ajouts des membres. */
+  changerVille(ville: Ville): void {
+    this.ville = ville;
+    this.map.getSource<GeoJSONSource>("zones")!.setData(ville.paquet.zones);
+    this.donner("cameras", pointsCameras(ville));
+  }
+
+  surDeplacement(cb: () => void): void {
+    this.map.on("move", cb);
+  }
+
+  /** Le lieu sous le viseur, au milieu de ce que la feuille laisse voir. */
+  vise(): LonLat {
+    const { lng, lat } = this.map.unproject(this.viseur());
+    return [lng, lat];
+  }
+
+  /** Amène un lieu sous le viseur. */
+  viser(lieu: LonLat): void {
+    const [x, y] = this.viseur();
+    const { clientWidth, clientHeight } = this.map.getContainer();
+    this.map.easeTo({ center: lieu, zoom: Math.max(18, this.map.getZoom()), offset: [x - clientWidth / 2, y - clientHeight / 2], duration: 600 });
+  }
+
+  private viseur(): [number, number] {
+    const v = document.querySelector("#viseur")!.getBoundingClientRect();
+    return [v.x + v.width / 2, v.y + v.height / 2];
+  }
+
+  apercu(zone: Feature | null): void {
+    this.donner("apercu", zone ? [zone] : []);
+  }
+
   static async creer(conteneur: HTMLElement, ville: Ville, surPanneDuFond: () => void): Promise<Carte> {
     const encre = lireEncre(conteneur);
     const map = new maplibregl.Map({
@@ -154,12 +187,10 @@ function ajouterCouches(map: maplibregl.Map, ville: Ville, encre: Encre): void {
   map.addImage("trame-fine", trame(encre.rose, 5, 1.9), { pixelRatio: DENSITE });
   map.addImage("trame-grosse", trame(encre.rose, 9, 2.6), { pixelRatio: DENSITE });
 
-  const cameras = [...ville.fiches.values()].map(({ camera, point: p, zone }) =>
-    point(p, { id: camera.id, portee: zone?.portee_m ?? 20, sure: camera.exterieur_sur && zone !== null }));
   map.addSource("hors-releve", { type: "geojson", data: horsReleve(ville) });
   map.addSource("zones", { type: "geojson", data: ville.paquet.zones });
-  map.addSource("cameras", { type: "geojson", data: collection(cameras) });
-  for (const id of ["trajet", "reperes", "placer", "selection", "construction", "moi"]) {
+  map.addSource("cameras", { type: "geojson", data: collection(pointsCameras(ville)) });
+  for (const id of ["trajet", "reperes", "placer", "selection", "construction", "moi", "apercu"]) {
     map.addSource(id, { type: "geojson", data: collection([]) });
   }
 
@@ -191,6 +222,9 @@ function ajouterCouches(map: maplibregl.Map, ville: Ville, encre: Encre): void {
     paint: { "line-color": encre.rose, "line-opacity": 0.85, "line-width": zoom(14, 0.6, 16, 0.9, 18, 1.4) } }, noms);
   // Transparente : toucher une zone ouvre la caméra qui la produit, quelle que soit sa trame.
   map.addLayer({ id: "zones-touche", type: "fill", source: "zones", paint: { "fill-opacity": 0 } }, noms);
+
+  map.addLayer({ id: "apercu", type: "fill", source: "apercu", paint: { "fill-color": encre.violet, "fill-opacity": 0.35 } });
+  map.addLayer({ id: "apercu-trait", type: "line", source: "apercu", paint: { "line-color": encre.nuit, "line-width": 2 } });
 
   map.addLayer({ id: "trajet-autre", type: "line", source: "trajet", filter: role("autre"), layout: rond,
     paint: { "line-color": encre.nuit, "line-width": 3, "line-dasharray": [2, 1.5] } });
@@ -239,6 +273,10 @@ function ajouterCouches(map: maplibregl.Map, ville: Ville, encre: Encre): void {
 
   map.setLayoutProperty("building-3d", "visibility", "none");
 }
+
+const pointsCameras = (ville: Ville): Feature[] =>
+  [...ville.fiches.values()].map(({ camera, point: p, zone }) =>
+    point(p, { id: camera.id, portee: zone?.portee_m ?? 20, sure: camera.exterieur_sur && zone !== null }));
 
 /** Le monde entier, percé de la zone où les caméras ont été relevées. */
 function horsReleve(ville: Ville): Feature {
