@@ -227,7 +227,9 @@ export class Interface {
     const dessous = feuille.height > 0 && feuille.width >= innerWidth * 0.7;
     racine.setProperty("--feuille", `${dessous ? feuille.height : 0}px`);
     // Place restante au-dessus du panneau : la 3D s'efface d'abord, « Ma position » en dernier.
-    const place = dessous ? feuille.top - $("haut").getBoundingClientRect().bottom : Infinity;
+    // offsetTop ignore les glissements en cours : mesurer un bandeau à moitié sorti donnerait trop de place.
+    const { offsetTop, offsetHeight } = $("haut");
+    const place = dessous ? $("feuille").offsetTop - offsetTop - offsetHeight : Infinity;
     document.body.classList.toggle("sans-filtres", place < 200);
     document.body.classList.toggle("sans-3d", place < 140);
     document.body.classList.toggle("sans-outils", place < 74);

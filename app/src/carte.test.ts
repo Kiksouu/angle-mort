@@ -1,3 +1,4 @@
+import { createExpression, validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import type { StyleSpecification } from "maplibre-gl";
 import { describe, expect, test } from "vitest";
 import { styleRiso } from "./carte-style";
@@ -28,6 +29,38 @@ describe.each(CAS)("%s, de %s", (palette, moment) => {
   test("le trajet et sa partie filmée se distinguent de la rue", () => {
     expect(contraste(e.bleu, e.rue)).toBeGreaterThan(4.5);
     expect(contraste(e.violet, e.rue)).toBeGreaterThan(4.5);
+  });
+});
+
+describe("largeur des rues", () => {
+  const largeur = (id: string, zoom: number): number => {
+    const lue = createExpression((style.layers.find((l) => l.id === id)!.paint as Record<string, unknown>)["line-width"]);
+    if (lue.result === "error") throw new Error(id);
+    return lue.value.evaluate({ zoom });
+  };
+  /** Mètres au sol couverts par un pixel, à la latitude de Grenoble. */
+  const metres = (id: string, zoom: number) => (largeur(id, zoom) * 40075016.686 * Math.cos((45.19 * Math.PI) / 180)) / (512 * 2 ** zoom);
+  const VRAIES = { road_minor: 7, bridge_street: 7, tunnel_minor: 7, road_secondary_tertiary: 9, road_trunk_primary: 10, road_service_track: 4, road_pietonne: 6 };
+
+  test.each(Object.entries(VRAIES))("%s garde sa taille au sol en zoomant", (id, m) => {
+    for (const z of [16, 17, 18.5, 20, 22]) expect(metres(id, z), `zoom ${z}`).toBeCloseTo(m, 1);
+  });
+  test("elle ne rétrécit jamais en zoomant", () => {
+    for (const id of Object.keys(VRAIES)) for (let z = 12; z < 22; z += 0.25) expect(largeur(id, z + 0.25), `${id} ${z}`).toBeGreaterThanOrEqual(largeur(id, z));
+  });
+  test("chaque rue garde un bord visible", () => {
+    for (const [bord, rue] of [["road_minor_casing", "road_minor"], ["bridge_street_casing", "bridge_street"], ["tunnel_street_casing", "tunnel_minor"], ["road_service_track_casing", "road_service_track"], ["road_trunk_primary_casing", "road_trunk_primary"], ["road_pietonne_casing", "road_pietonne"]] as const)
+      for (const z of [15, 16, 18, 20]) expect(largeur(bord, z) - largeur(rue, z), `${bord} ${z}`).toBeGreaterThanOrEqual(1);
+  });
+  test("les bâtiments passent devant : une rue s'arrête à la façade", () => {
+    const rues = ids.flatMap((id, i) => (/^(road|bridge|tunnel)_/.test(id) ? [i] : []));
+    expect(ids.indexOf("building")).toBeGreaterThan(Math.max(...rues.filter((i) => style.layers[i]!.type === "line")));
+  });
+  test("trottoirs et passages piétons restent dessinés par-dessus la chaussée", () => {
+    expect(ids.indexOf("road_path_pedestrian")).toBeGreaterThan(ids.indexOf("road_trunk_primary"));
+  });
+  test("le style obtenu est valide", () => {
+    expect(validateStyleMin(style as never).map((e) => e.message)).toEqual([]);
   });
 });
 
