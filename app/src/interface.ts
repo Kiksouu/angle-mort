@@ -38,7 +38,7 @@ const LANCEMENT_MS = 2600;
 const LISTE_MAX = 40;
 /** Écrans de menu : ils prennent toute la hauteur, avec le bandeau. Les autres laissent voir la carte. */
 const HAUTES = new Set<Vue>(["cameras", "legende", "compte", "reglages", "pro", "moderation"]);
-const HABITS = new Set<keyof Valeurs>(["theme", "palette", "encre", "zones", "transports", "commerces", "restos", "services", "culture", "densite", "noms", ...CLES_CAMERAS]);
+const HABITS = new Set<keyof Valeurs>(["theme", "palette", "encre", "zones", "transports", "commerces", "restos", "services", "culture", "densite", "noms", "fondues", ...CLES_CAMERAS]);
 /** Ce que le panneau des filtres peut masquer. */
 const FILTRES = [...CLES_CAMERAS, "transports", "commerces", "restos", "services", "culture", "noms"] as const;
 

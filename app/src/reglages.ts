@@ -10,6 +10,8 @@ export interface Valeurs {
   /** Filtres de la carte : les points des caméras, leurs zones, et deux familles de zones incertaines. */
   points: boolean;
   champs: boolean;
+  /** Une seule teinte et un seul contour là où plusieurs caméras se croisent. */
+  fondues: boolean;
   prudentes: boolean;
   interieures: boolean;
   noms: boolean;
@@ -33,7 +35,7 @@ export interface Valeurs {
 
 export const DEFAUTS: Valeurs = {
   theme: "auto", palette: "riso", encre: "rose", zones: "normales", relief: false,
-  points: true, champs: true, prudentes: true, interieures: true, noms: true,
+  points: true, champs: true, fondues: true, prudentes: true, interieures: true, noms: true,
   transports: true, commerces: true, restos: true, services: true, culture: true, densite: "tout",
   isoler: false, rayon: 100, viseur: true, vibrer: false, ecran: false, discretion: 50, gaucher: false, grand: false,
 };

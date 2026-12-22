@@ -6,7 +6,8 @@ import type { Rue } from "./alentours";
 import { opacitesZones, styleRiso, traitZones } from "./carte-style";
 import { DENSITE, dessins } from "./dessins";
 import { type Encre, encreDe } from "./encres";
-import { type Choix, couches } from "./filtres";
+import { type Choix, couches, zoneVue } from "./filtres";
+import { Fondeur } from "./fondeur";
 import { distance, versLonLat, versXY } from "./geo";
 import liberty from "./liberty.json";
 import { marges } from "./marges";
@@ -18,12 +19,14 @@ import type { FicheCamera, Ville } from "./ville";
 const CENTRE: LonLat = [5.7276, 45.1906];
 const TOUCHER_PX = 10;
 const MENTIONS_MS = 8000;
+const FONTE_MS = 800;
+const BLEU_MOI = "#1787E0";
 
 const zoom = (...paliers: (number | ExpressionSpecification)[]) =>
   ["interpolate", ["linear"], ["zoom"], ...paliers] as ExpressionSpecification;
 
 /** Ce qui change l'aspect de la carte. */
-export type Aspect = Pick<Valeurs, "encre" | "palette" | "zones" | "transports" | "commerces" | "restos" | "services" | "culture" | "densite" | "noms"> & Choix & { sombre: boolean };
+export type Aspect = Pick<Valeurs, "encre" | "palette" | "zones" | "transports" | "commerces" | "restos" | "services" | "culture" | "densite" | "noms" | "fondues"> & Choix & { sombre: boolean };
 
 export interface Repere {
   nom: string;
@@ -36,10 +39,15 @@ type Traces = { principal: LonLat[]; approches: LonLat[][]; filmes: LonLat[][]; 
 
 export class Carte {
   /** Ce qui est affiché, pour le remettre quand un nouveau thème efface tout. */
-  private donnees = new Map<string, Feature[]>();
+  private donnees = new Map<string, Feature[] | string>();
   private seule: string | null = null;
   private relief = false;
   private estompe = false;
+  /** Pour quoi les zones ont été fondues : le calcul ne se refait que si les caméras montrées changent. */
+  private fonduPour: { ville: Ville; prudentes: boolean; interieures: boolean } | null = null;
+  private fonduPret = false;
+  private fonte: Promise<void> = Promise.resolve();
+  private fondeur = new Fondeur();
   private habillage: Promise<void> = Promise.resolve();
 
   private constructor(private map: maplibregl.Map, private ville: Ville, private aspect: Aspect) {}
@@ -67,8 +75,10 @@ export class Carte {
   /** Remet opacités, filtres et relief, que MapLibre oublie avec chaque nouveau style. */
   private remettre(): void {
     if (!this.map.getLayer("cameras")) return;
-    for (const [couche, opacite] of Object.entries(opacitesZones(this.aspect.zones, this.estompe))) this.map.setPaintProperty(couche, "fill-opacity", opacite);
-    this.map.setPaintProperty("zones-trait", "line-width", traitZones(this.aspect.zones));
+    for (const [couche, opacite] of Object.entries(opacitesZones(this.aspect.zones, this.estompe))) {
+      for (const id of [couche, fondue(couche)]) this.map.setPaintProperty(id, "fill-opacity", opacite);
+    }
+    for (const id of ["zones-trait", fondue("zones-trait")]) this.map.setPaintProperty(id, "line-width", traitZones(this.aspect.zones));
     const camera = this.estompe ? 0.45 : 1;
     this.map.setPaintProperty("cameras", "circle-opacity", camera);
     this.map.setPaintProperty("cameras", "circle-stroke-opacity", camera);
@@ -82,11 +92,35 @@ export class Carte {
       montrer(couche, points.visible);
       this.map.setFilter(couche, points.filtre);
     }
+    // Isolée, une caméra montre sa propre zone, telle quelle.
+    const voulu = this.aspect.fondues && this.seule === null && champs.visible;
+    if (voulu) this.demanderFonte(interieures);
+    // Tant que le calcul n'est pas rendu, les zones restent dessinées une par une : jamais de carte sans zones.
+    const fond = voulu && this.fonduPret;
+    for (const id of [...ZONES.map(([couche]) => couche), "zones-trait"]) montrer(fondue(id), fond);
     for (const [couche, propre] of [...ZONES, ["zones-trait", null], ["zones-touche", null]] as [string, FilterSpecification | null][]) {
-      montrer(couche, champs.visible);
+      montrer(couche, champs.visible && (!fond || couche === "zones-touche"));
       this.map.setFilter(couche, propre && champs.filtre ? (["all", propre, champs.filtre] as FilterSpecification) : (propre ?? champs.filtre));
     }
     for (const { id } of this.map.getStyle().layers) if (id.startsWith("highway-name")) montrer(id, this.aspect.noms);
+  }
+
+  private demanderFonte(dedans: string[]): void {
+    const { ville, aspect: { prudentes, interieures } } = this;
+    const deja = this.fonduPour;
+    if (deja?.ville === ville && deja.prudentes === prudentes && deja.interieures === interieures) return;
+    const demande = (this.fonduPour = { ville, prudentes, interieures });
+    this.fonduPret = false;
+    const vue = zoneVue(this.aspect, dedans);
+    this.fonte = this.fondeur.fondre(ville.paquet.zones.features.filter((z) => vue(z.properties))).then((surfaces) => {
+      if (!surfaces || this.fonduPour !== demande) return;
+      // L'ancienne adresse ne sert plus : sans ça, chaque changement garderait 10 Mo en mémoire.
+      const avant = this.donnees.get("zones-fondues");
+      if (typeof avant === "string") URL.revokeObjectURL(avant);
+      this.donner("zones-fondues", URL.createObjectURL(surfaces));
+      this.fonduPret = true;
+      this.remettre();
+    });
   }
 
   /** N'affiche qu'une caméra et sa zone. null : toutes. */
@@ -176,6 +210,8 @@ export class Carte {
     const carte = new Carte(map, ville, aspect);
     if (import.meta.env.DEV) Object.assign(window, { __carte: carte });
     carte.remettre();
+    // Au lancement on attend un peu, pour ne pas montrer l'empilement puis le remplacer.
+    await Promise.race([carte.fonte, new Promise((ok) => setTimeout(ok, FONTE_MS))]);
     return carte;
   }
 
@@ -265,10 +301,11 @@ export class Carte {
     });
   }
 
-  private donner(source: string, features: Feature[]): void {
+  /** Des objets, ou l'adresse d'un fichier GeoJSON. */
+  private donner(source: string, features: Feature[] | string): void {
     this.donnees.set(source, features);
     // Entre deux thèmes la carte n'a plus de sources : la donnée attend, habiller() la remettra.
-    this.map.getSource<GeoJSONSource>(source)?.setData(collection(features));
+    this.map.getSource<GeoJSONSource>(source)?.setData(typeof features === "string" ? features : collection(features));
   }
 }
 
@@ -277,7 +314,7 @@ const objet = (geometry: Geometry, properties = {}): Feature => ({ type: "Featur
 const ligne = (coordinates: LonLat[], role = "") => objet({ type: "LineString", coordinates }, { role });
 const point = (coordinates: LonLat, properties = {}) => objet({ type: "Point", coordinates }, properties);
 
-const confiance = (...valeurs: Zone["confiance"][]) => ["in", ["get", "confiance"], ["literal", valeurs]] as FilterSpecification;
+const confiance = (...valeurs: (Zone["confiance"] | "contour")[]) => ["in", ["get", "confiance"], ["literal", valeurs]] as FilterSpecification;
 
 /** Couches de zones et leur filtre : l'aplat, puis la trame, selon ce qu'on sait de la caméra. */
 const ZONES: [string, FilterSpecification][] = [
@@ -288,13 +325,15 @@ const ZONES: [string, FilterSpecification][] = [
   ["zones-connu", confiance("type_et_direction", "modele_et_direction")],
 ];
 
+const fondue = (couche: string) => `${couche}-fondue`;
+
 function ajouterCouches(map: maplibregl.Map, ville: Ville, encre: Encre): void {
   for (const [nom, image] of dessins(encre)) map.addImage(nom, image, { pixelRatio: DENSITE });
 
   map.addSource("hors-releve", { type: "geojson", data: horsReleve(ville) });
   map.addSource("zones", { type: "geojson", data: ville.paquet.zones });
   map.addSource("cameras", { type: "geojson", data: collection(pointsCameras(ville)) });
-  for (const id of ["trajet", "reperes", "placer", "selection", "construction", "moi", "apercu", "marque"]) {
+  for (const id of ["trajet", "reperes", "placer", "selection", "construction", "moi", "apercu", "marque", "zones-fondues"]) {
     map.addSource(id, { type: "geojson", data: collection([]) });
   }
 
@@ -315,11 +354,13 @@ function ajouterCouches(map: maplibregl.Map, ville: Ville, encre: Encre): void {
     "zones-prudent": { "fill-pattern": "trame-grosse" },
     "zones-modele": { "fill-pattern": "trame-fine" },
   };
-  for (const [id, filter] of ZONES) {
-    map.addLayer({ id, type: "fill", source: "zones", filter, paint: peintures[id] ?? { "fill-color": encre.zone } }, noms);
+  for (const [source, nommer] of [["zones", (id: string) => id], ["zones-fondues", fondue]] as const) {
+    for (const [id, filter] of ZONES) {
+      map.addLayer({ id: nommer(id), type: "fill", source, filter, paint: peintures[id] ?? { "fill-color": encre.zone } }, noms);
+    }
+    map.addLayer({ id: nommer("zones-trait"), type: "line", source, ...(source === "zones" ? {} : { filter: confiance("contour") }),
+      layout: { "line-join": "round" }, paint: { "line-color": encre.zone } }, noms);
   }
-  map.addLayer({ id: "zones-trait", type: "line", source: "zones",
-    paint: { "line-color": encre.zone } }, noms);
   // Transparente : toucher une zone ouvre la caméra qui la produit, quelle que soit sa trame.
   map.addLayer({ id: "zones-touche", type: "fill", source: "zones", paint: { "fill-opacity": 0 } }, noms);
 
@@ -388,10 +429,13 @@ function ajouterCouches(map: maplibregl.Map, ville: Ville, encre: Encre): void {
       "circle-radius": 8, "circle-stroke-width": 3, "circle-stroke-color": encre.nuit,
       "circle-color": ["case", role("arrivee") as ExpressionSpecification, encre.nuit, encre.papier],
     } });
+  // Blanc puis sombre autour du bleu : le point se détache du rose, des rues et des toits, de jour comme de nuit.
   map.addLayer({ id: "moi-halo", type: "circle", source: "moi",
-    paint: { "circle-radius": 16, "circle-color": encre.bleu, "circle-opacity": 0.18 } });
+    paint: { "circle-radius": 26, "circle-color": encre.bleu, "circle-opacity": 0.2, "circle-stroke-color": encre.bleu, "circle-stroke-width": 2, "circle-stroke-opacity": 0.9 } });
+  map.addLayer({ id: "moi-bord", type: "circle", source: "moi",
+    paint: { "circle-radius": 15.5, "circle-color": "#1C1B33" } });
   map.addLayer({ id: "moi", type: "circle", source: "moi",
-    paint: { "circle-radius": 8, "circle-color": encre.bleu, "circle-stroke-color": encre.papier, "circle-stroke-width": 3 } });
+    paint: { "circle-radius": 9.5, "circle-color": BLEU_MOI, "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 4 } });
 
 }
 

@@ -129,5 +129,5 @@ export function opacitesZones(force: Valeurs["zones"], estompe: boolean): Record
 /** Réduit à son contour, le trait porte seul l'information : il est plus épais dès le départ. */
 export function traitZones(force: Valeurs["zones"]): ExpressionSpecification {
   const f = force === "contours" ? 1.35 : 1;
-  return ["interpolate", ["linear"], ["zoom"], 14, 0.8 * f, 16, 1.4 * f, 18, 3 * f, 20, 4.5 * f];
+  return ["interpolate", ["linear"], ["zoom"], 14, 0.8 * f, 16, 1.4 * f, 18, 2.6 * f, 20, 3.8 * f];
 }

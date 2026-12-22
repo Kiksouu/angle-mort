@@ -1,11 +1,12 @@
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import { expect, test } from "vitest";
-import { type Choix, couches, masquees } from "./filtres";
+import type { Zone } from "./paquet";
+import { type Choix, couches, masquees, zoneVue } from "./filtres";
 
 const TOUT: Choix = { points: true, champs: true, prudentes: true, interieures: true };
 const passe = (filtre: unknown, properties: object) =>
   filtre === null || featureFilter(filtre as never).filter({ zoom: 17 } as never, { type: 3, properties } as never);
-const zone = (id: string, confiance = "type_et_direction") => ({ id, confiance });
+const zone = (id: string, confiance: Zone["confiance"] = "type_et_direction") => ({ id, confiance });
 const INTERIEURES = ["dedans"];
 
 test("par défaut tout se voit, et rien n'est signalé comme masqué", () => {
@@ -45,4 +46,13 @@ test("une caméra isolée se voit toujours, quels que soient les filtres", () =>
 
 test("dès qu'une partie de ce qui filme est cachée, l'app doit le dire", () => {
   for (const cle of ["points", "champs", "prudentes", "interieures"] as const) expect(masquees({ ...TOUT, [cle]: false }), cle).toBe(true);
+});
+
+test("les zones fondues suivent exactement les mêmes filtres que les autres", () => {
+  for (const prudentes of [true, false]) for (const interieures of [true, false]) {
+    const choix = { ...TOUT, prudentes, interieures };
+    const vue = zoneVue(choix, INTERIEURES);
+    for (const z of [zone("dedans"), zone("a"), zone("a", "prudente"), zone("dedans", "prudente"), zone("a", "modele")])
+      expect(vue(z), JSON.stringify([choix, z])).toBe(passe(couches(choix, null, INTERIEURES).champs.filtre, z));
+  }
 });

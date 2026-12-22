@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
+    "clipper2-ts": "3.0.1",
     "maplibre-gl": "^5.24.2"
   },
   "devDependencies": {

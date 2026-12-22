@@ -48,6 +48,21 @@ const principal = async (l, h) => {
     await photo("7-3d");
 };
 
+/** Part de la carte, autour du centre, couverte d'un rose vif qui cache ce qu'il y a dessous. */
+const roseVif = async () => {
+  await pause(1500);
+  const { data } = await cdp("Page.captureScreenshot", { format: "png" });
+  return js(`(async () => {
+    const image = await createImageBitmap(await (await fetch("data:image/png;base64,${data}")).blob());
+    const c = new OffscreenCanvas(image.width, image.height).getContext("2d");
+    c.drawImage(image, 0, 0);
+    const [l, h] = [image.width, image.height], { data: d } = c.getImageData(l * 0.1, h * 0.2, l * 0.7, h * 0.4);
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 170 && d[i] - d[i + 1] > 90 && d[i + 2] > 90) n++;
+    return Math.round((400 * n) / d.length);
+  })()`);
+};
+
 /** Part de l'écran où l'on voit la carte. */
 const carteVisible = () => js(`(() => { let n = 0, t = 0; for (let x = 6; x < innerWidth; x += 12) for (let y = 6; y < innerHeight; y += 12) { t++; if (document.elementFromPoint(x, y)?.closest(".maplibregl-canvas-container")) n++; } return Math.round((100 * n) / t); })()`);
 
@@ -298,6 +313,21 @@ const PARTIES = {
     verifier(await js(`[...document.querySelectorAll('[data-choix="zones"] .segments span')].every((e) => { const [a, b] = [e, e.parentElement].map((x) => x.getBoundingClientRect()); return a.width <= b.width - 4 && a.height < 30; })`), "les quatre dessins de zone tiennent sur un petit écran");
     verifier((await texte("mode-placer")) === "Hors champ", "l'onglet s'appelle « Hors champ »");
     await photo("34-contour-petit");
+    // La gare : vingt et une caméras voient le même quai.
+    await js(`document.querySelector('[name="r-zones"][value="normales"]').click()`);
+    await ouvrir(390, 844, [5.71455, 45.19041]);
+    await clic("ma-position");
+    await jusque(`/filmé/i.test(document.getElementById("temoin").innerText)`, "témoin à la gare");
+    await pause(1500);
+    const fondu = await roseVif();
+    await photo("36-gare-fondue");
+    await js(`document.querySelector('[data-reglage="fondues"]').click()`);
+    const empile = await roseVif();
+    await photo("37-gare-empilee");
+    verifier(fondu < 12 && empile > 3 * fondu, `fondues, les zones laissent voir la rue : ${fondu} % de rose vif, contre ${empile} % empilées`);
+    await js(`document.querySelector('[data-reglage="fondues"]').click()`);
+    verifier(Math.abs((await roseVif()) - fondu) <= 2, "le réglage se remet sans recharger");
+    verifier(/^\d+ caméras te voient$/m.test(await js(`document.getElementById("temoin").innerText`)), `le nombre de caméras reste annoncé : ${await texte("temoin")}`);
     const coupes = () => js(`[...document.querySelectorAll(".menu span")].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent).join(", ")`);
     for (const [l, h] of [[320, 568], [360, 740], [375, 667], [390, 844], [667, 375], [1280, 800]]) {
       await ouvrir(l, h, FILME);
