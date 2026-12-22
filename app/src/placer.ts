@@ -1,4 +1,4 @@
-// « Où me placer » : l'endroit public le plus proche qu'aucune caméra connue ne voit.
+// « Hors champ » : l'endroit public le plus proche qu'aucune caméra connue ne voit.
 import { distance, projeter, versLonLat, versXY, type XY } from "./geo";
 import type { LonLat } from "./paquet";
 import { dansLaVille, type Ville } from "./ville";

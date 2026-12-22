@@ -1,6 +1,7 @@
 // Le style Liberty d'OpenFreeMap, réimprimé avec les encres de l'app.
 import type { ExpressionSpecification, LayerSpecification, LineLayerSpecification, StyleSpecification } from "maplibre-gl";
 import type { Encre } from "./encres";
+import type { Valeurs } from "./reglages";
 
 // Les lieux d'origine sont redessinés par reperes.ts, avec les icônes de l'app.
 const RETIREES = /^(natural_earth|poi_.*)$/;
@@ -99,4 +100,34 @@ function peindre({ id, type, layout }: LayerSpecification, e: Encre): Record<str
     default:
       return null;
   }
+}
+
+// Opacité d'une zone vue de loin (zoom 14), dans le quartier (16,5) puis dans la rue (17,5). La trame garde
+// sa taille à l'écran : sans s'effacer de près, elle remplirait la rue, et c'est alors le contour qui dit
+// où ça filme. Sous le zoom 16, elle laisse la place à un aplat : de loin, il reste une masse lisible.
+const ZONES_VUES = {
+  "zones-prudent-fond": [0.42, 0.24, 0.13],
+  "zones-prudent": [0, 0.8, 0.2],
+  "zones-modele-fond": [0.46, 0.28, 0.16],
+  "zones-modele": [0, 0.8, 0.24],
+  "zones-connu": [0.6, 0.5, 0.26],
+} as const;
+type CoucheZone = keyof typeof ZONES_VUES;
+const TRAMES = new Set<string>(["zones-prudent", "zones-modele"]);
+const FORCES: Record<Valeurs["zones"], number> = { contours: 0.55, douces: 0.65, normales: 1, fortes: 1.5 };
+
+/** estompe : un trajet est affiché, les zones passent au second plan. */
+export function opacitesZones(force: Valeurs["zones"], estompe: boolean): Record<CoucheZone, ExpressionSpecification> {
+  const part = FORCES[force] * (estompe ? 0.45 : 1);
+  const expression = (couche: CoucheZone): ExpressionSpecification => {
+    const [ville, quartier, rue] = ZONES_VUES[couche].map((o) => (force === "contours" && TRAMES.has(couche) ? 0 : Math.min(0.95, o * part)));
+    return ["interpolate", ["linear"], ["zoom"], 14, ville!, 15, TRAMES.has(couche) ? 0 : ville!, 16.5, quartier!, 17.5, rue!];
+  };
+  return Object.fromEntries((Object.keys(ZONES_VUES) as CoucheZone[]).map((c) => [c, expression(c)])) as Record<CoucheZone, ExpressionSpecification>;
+}
+
+/** Réduit à son contour, le trait porte seul l'information : il est plus épais dès le départ. */
+export function traitZones(force: Valeurs["zones"]): ExpressionSpecification {
+  const f = force === "contours" ? 1.35 : 1;
+  return ["interpolate", ["linear"], ["zoom"], 14, 0.8 * f, 16, 1.4 * f, 18, 3 * f, 20, 4.5 * f];
 }

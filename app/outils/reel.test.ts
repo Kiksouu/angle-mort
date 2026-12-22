@@ -55,7 +55,7 @@ test("200 trajets : jamais plus filmés en allant vers discret, tracés fidèles
   }
 }, 600_000);
 
-test("« Où me placer » depuis 200 caméras : toujours un point vraiment libre", () => {
+test("« Hors champ » depuis 200 caméras : toujours un point vraiment libre", () => {
   let lent = 0;
   let total = 0;
   let sans = 0;

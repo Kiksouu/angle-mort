@@ -31,7 +31,7 @@ interface Bout {
   moi?: true;
 }
 
-/** Déplacement à partir duquel « Où me placer » se recalcule. */
+/** Déplacement à partir duquel « Hors champ » se recalcule. */
 const BOUGE_M = 3;
 const AVIS_MS = 7000;
 const LANCEMENT_MS = 2600;
@@ -564,7 +564,7 @@ export class Interface {
     $("trajet-resultat").hidden = message !== null;
   }
 
-  // ——— Où me placer ———
+  // ——— Hors champ ———
 
   private precisionPlacer = 0;
 

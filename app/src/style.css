@@ -175,6 +175,11 @@ body.sans-outils .outils, body.sans-3d #vue3d, body.sans-filtres #filtres { disp
 .menu button[aria-current="page"]::before { transform: translateY(-14px); height: calc(100% + 14px); opacity: 1; }
 .menu button[aria-current="page"] .image { transform: translateY(-8px) scale(1.26); }
 .menu button[aria-current="page"] span { font-family: var(--display); font-weight: 800; font-size: 14px; }
+/* Écran étroit : chaque onglet prend la place de son nom, au lieu d'un cinquième. */
+@media (max-width: 389px) {
+  .menu button { flex-basis: auto; min-width: 44px; }
+  .menu button[aria-current="page"] { padding-inline: 5px; }
+}
 .menu button:focus-visible { outline-color: #F6F3E8; outline-offset: -4px; border-radius: 14px; }
 
 /* Panneau */

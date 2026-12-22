@@ -31,7 +31,7 @@ const principal = async (l, h) => {
     await fermer("itineraire");
 
     await clic("mode-placer");
-    await jusque(visible("vue-placer"), "où me placer");
+    await jusque(visible("vue-placer"), "hors champ");
     verifier(/[Hh]ors champ/.test(await texte("placer-titre")), `${taille()} placer : ${await texte("vue-placer")}`);
     await photo("5-placer");
     await js(`document.querySelector("#vue-placer [data-fermer]").click()`);
@@ -205,7 +205,7 @@ const PARTIES = {
     verifier(await js(visible("isolee")), "une seule caméra : l'avertissement reste sur la carte");
     await clic("mode-placer");
     await jusque(visible("vue-placer"), "placer");
-    verifier(!(await js(visible("isolee"))), "« Me placer » remontre toutes les caméras");
+    verifier(!(await js(visible("isolee"))), "« Hors champ » remontre toutes les caméras");
     await clic("nav-carte");
 
     await premiereFiche();
@@ -287,6 +287,28 @@ const PARTIES = {
     await clic("filtres-tout");
     await pause(400);
     verifier((await js(`[...document.querySelectorAll("#vue-filtres [role=switch]")].every((c) => c.checked)`)) && (await js(`document.getElementById("filtres").getAttribute("aria-label")`)) === "Filtres de la carte", "tout est remis");
+    await js(`document.querySelector('[name="r-zones"][value="contours"]').click()`);
+    verifier(!(await js(visible("isolee"))), "« Contour » allège les zones sans rien masquer");
+    await photo("33-contour");
+    await ouvrir(320, 568, FILME);
+    await clic("filtres");
+    await jusque(visible("vue-filtres"), "filtres sur petit écran");
+    verifier(await js(`document.querySelector('[name="r-zones"][value="contours"]').checked`), "« Contour » est gardé au lancement suivant");
+    await js(`document.querySelector('[data-choix="zones"]').scrollIntoView({ block: "center" })`);
+    verifier(await js(`[...document.querySelectorAll('[data-choix="zones"] .segments span')].every((e) => { const [a, b] = [e, e.parentElement].map((x) => x.getBoundingClientRect()); return a.width <= b.width - 4 && a.height < 30; })`), "les quatre dessins de zone tiennent sur un petit écran");
+    verifier((await texte("mode-placer")) === "Hors champ", "l'onglet s'appelle « Hors champ »");
+    await photo("34-contour-petit");
+    const coupes = () => js(`[...document.querySelectorAll(".menu span")].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent).join(", ")`);
+    for (const [l, h] of [[320, 568], [360, 740], [375, 667], [390, 844], [667, 375], [1280, 800]]) {
+      await ouvrir(l, h, FILME);
+      const repos = await coupes();
+      await clic("mode-placer");
+      await jusque(visible("vue-placer"), "hors champ");
+      await pause(500);
+      const ouvert = await coupes();
+      verifier(!repos && !ouvert, `${taille()} noms du menu entiers${repos || ouvert ? `, sauf ${repos} ${ouvert}` : ""}`);
+      if (l === 320) await photo("35-menu");
+    }
   },
 
   async acces() {
@@ -301,7 +323,7 @@ const PARTIES = {
       await clic("nav-cameras"); await noter("caméras");
       await clic("compte"); await noter("moi"); await clic("vers-reglages"); await noter("réglages"); await fermer("reglages"); await clic("nav-carte"); await clic("filtres"); await noter("filtres"); await clic("compte"); await clic("vers-legende"); await noter("explication");
       await clic("mode-itineraire"); await noter("recherche"); await taper("notre dame"); await pause(300); await js(`document.querySelector("#lieux button").click()`); await jusque(visible("trajet-resultat"), "trajet"); await noter("trajet");
-      await clic("mode-placer"); await jusque(visible("vue-placer"), "placer"); await noter("me placer");
+      await clic("mode-placer"); await jusque(visible("vue-placer"), "placer"); await noter("hors champ");
     }
     // Au clavier seul : ouvrir une caméra depuis la liste, puis revenir.
     await clic("nav-cameras");

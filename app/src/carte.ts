@@ -3,7 +3,7 @@ import type { Feature, FeatureCollection, Geometry } from "geojson";
 import maplibregl, { type ExpressionSpecification, type FilterSpecification, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Rue } from "./alentours";
-import { styleRiso } from "./carte-style";
+import { opacitesZones, styleRiso, traitZones } from "./carte-style";
 import { DENSITE, dessins } from "./dessins";
 import { type Encre, encreDe } from "./encres";
 import { type Choix, couches } from "./filtres";
@@ -21,16 +21,6 @@ const MENTIONS_MS = 8000;
 
 const zoom = (...paliers: (number | ExpressionSpecification)[]) =>
   ["interpolate", ["linear"], ["zoom"], ...paliers] as ExpressionSpecification;
-
-// Sous le zoom 16 la trame s'efface au profit d'un aplat : de loin, il reste une masse lisible.
-const OPACITES: Record<string, { normale: (force: number) => ExpressionSpecification; estompee: number }> = {
-  "zones-prudent-fond": { normale: (f) => zoom(14, 0.42 * f, 16.5, 0.24 * f), estompee: 0.12 },
-  "zones-prudent": { normale: (f) => zoom(15, 0, 16.5, Math.min(1, 0.85 * f)), estompee: 0.3 },
-  "zones-modele-fond": { normale: (f) => zoom(14, 0.46 * f, 16.5, 0.28 * f), estompee: 0.14 },
-  "zones-modele": { normale: (f) => zoom(15, 0, 16.5, Math.min(1, 0.85 * f)), estompee: 0.3 },
-  "zones-connu": { normale: (f) => zoom(14, Math.min(0.9, 0.6 * f), 16.5, Math.min(0.9, 0.62 * f)), estompee: 0.22 },
-};
-const FORCES: Record<Valeurs["zones"], number> = { douces: 0.55, normales: 1, fortes: 1.45 };
 
 /** Ce qui change l'aspect de la carte. */
 export type Aspect = Pick<Valeurs, "encre" | "palette" | "zones" | "transports" | "commerces" | "restos" | "services" | "culture" | "densite" | "noms"> & Choix & { sombre: boolean };
@@ -77,9 +67,8 @@ export class Carte {
   /** Remet opacités, filtres et relief, que MapLibre oublie avec chaque nouveau style. */
   private remettre(): void {
     if (!this.map.getLayer("cameras")) return;
-    for (const [couche, { normale, estompee }] of Object.entries(OPACITES)) {
-      this.map.setPaintProperty(couche, "fill-opacity", this.estompe ? estompee : normale(FORCES[this.aspect.zones]));
-    }
+    for (const [couche, opacite] of Object.entries(opacitesZones(this.aspect.zones, this.estompe))) this.map.setPaintProperty(couche, "fill-opacity", opacite);
+    this.map.setPaintProperty("zones-trait", "line-width", traitZones(this.aspect.zones));
     const camera = this.estompe ? 0.45 : 1;
     this.map.setPaintProperty("cameras", "circle-opacity", camera);
     this.map.setPaintProperty("cameras", "circle-stroke-opacity", camera);
@@ -330,7 +319,7 @@ function ajouterCouches(map: maplibregl.Map, ville: Ville, encre: Encre): void {
     map.addLayer({ id, type: "fill", source: "zones", filter, paint: peintures[id] ?? { "fill-color": encre.zone } }, noms);
   }
   map.addLayer({ id: "zones-trait", type: "line", source: "zones",
-    paint: { "line-color": encre.zone, "line-width": zoom(14, 0.8, 16, 1.4, 18, 2.4) } }, noms);
+    paint: { "line-color": encre.zone } }, noms);
   // Transparente : toucher une zone ouvre la caméra qui la produit, quelle que soit sa trame.
   map.addLayer({ id: "zones-touche", type: "fill", source: "zones", paint: { "fill-opacity": 0 } }, noms);
 

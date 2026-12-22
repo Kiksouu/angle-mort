@@ -6,7 +6,7 @@ export interface Valeurs {
   palette: "riso" | "kraft" | "plan";
   /** Couleur de ce qui filme : le rose se confond pour certains daltoniens. */
   encre: "rose" | "orange" | "vert";
-  zones: "douces" | "normales" | "fortes";
+  zones: "contours" | "douces" | "normales" | "fortes";
   /** Filtres de la carte : les points des caméras, leurs zones, et deux familles de zones incertaines. */
   points: boolean;
   champs: boolean;
@@ -42,7 +42,7 @@ const CHOIX: Partial<Record<keyof Valeurs, readonly unknown[]>> = {
   theme: ["auto", "clair", "sombre"],
   palette: ["riso", "kraft", "plan"],
   encre: ["rose", "orange", "vert"],
-  zones: ["douces", "normales", "fortes"],
+  zones: ["contours", "douces", "normales", "fortes"],
   densite: ["discrets", "tout"],
   rayon: [50, 100, 200],
 };

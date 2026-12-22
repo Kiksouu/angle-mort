@@ -90,7 +90,7 @@ test("les corrections s'appliquent dans l'ordre, champ par champ", () => {
   expect(v.zones.en(a(50, 320))).toEqual(["c1"]);
 });
 
-test("« Où me placer » sort de la zone d'une caméra ajoutée en pleine place", () => {
+test("« Hors champ » sort de la zone d'une caméra ajoutée en pleine place", () => {
   const p = petitPaquet();
   p.nonCouvertes.features = [rectangle(-150, 100, 250, 500)];
   const v = preparer(fusionner(p, { ...RIEN, ajouts: [ajout(50, 300)] }, batiments()));

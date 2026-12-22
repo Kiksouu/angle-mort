@@ -73,7 +73,7 @@ export const ouvrir = async (l, h, position) => {
   if (position) await cdp("Emulation.setGeolocationOverride", { longitude: position[0], latitude: position[1], accuracy: position[2] ?? 8 });
   await cdp("Page.navigate", { url: "about:blank" });
   await cdp("Page.navigate", { url });
-  await jusque(`!document.body.classList.contains("sans-carte") && document.getElementById("panne").hidden`, "chargement");
+  await jusque(`document.body && !document.body.classList.contains("sans-carte") && document.getElementById("panne").hidden`, "chargement");
 };
 export function fermerChrome() {
   chrome.kill();

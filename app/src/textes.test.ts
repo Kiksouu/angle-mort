@@ -26,7 +26,7 @@ test("hors de la ville, on ne prétend rien sur les caméras", () => {
   expect(t.HORS_VILLE).not.toMatch(/aucune/i);
 });
 
-test("où me placer", () => {
+test("hors champ", () => {
   const r = { point: [5.7, 45.2] as [number, number], distanceM: 17.4, confiance: "moyenne" as const, declaree: false, incertain: false };
   expect(t.horsChamp(r)).toEqual({
     titre: "Hors champ à 17 m", sous: "Aucune caméra connue ne voit ce point.", confiance: "Confiance moyenne",

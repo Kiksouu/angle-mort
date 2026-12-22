@@ -1,7 +1,7 @@
 import { createExpression, validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import type { StyleSpecification } from "maplibre-gl";
 import { describe, expect, test } from "vitest";
-import { styleRiso } from "./carte-style";
+import { opacitesZones, styleRiso, traitZones } from "./carte-style";
 import { contraste, encreDe } from "./encres";
 import liberty from "./liberty.json";
 
@@ -86,4 +86,37 @@ test("aucune requête ailleurs que chez OpenFreeMap", () => {
 
 test("le style d'origine n'est pas modifié", () => {
   expect((liberty as StyleSpecification).layers.some((l) => l.id === "natural_earth")).toBe(true);
+});
+
+describe("les zones filmées laissent voir la rue", () => {
+  const FORCES = ["contours", "douces", "normales", "fortes"] as const;
+  const a = (expression: unknown, zoom: number): number => {
+    const lue = createExpression(expression);
+    if (lue.result === "error") throw new Error("illisible");
+    return lue.value.evaluate({ zoom });
+  };
+  const COUCHES = Object.keys(opacitesZones("normales", false)) as (keyof ReturnType<typeof opacitesZones>)[];
+
+  test("de près, le remplissage s'allège et le contour s'épaissit", () => {
+    for (const force of FORCES) {
+      for (const c of COUCHES) expect(a(opacitesZones(force, false)[c], 18.5), `${force} ${c}`).toBeLessThanOrEqual(0.62 * a(opacitesZones(force, false)[c], 16.5));
+      expect(a(traitZones(force), 18.5)).toBeGreaterThan(1.5 * a(traitZones(force), 16));
+    }
+  });
+  test("trois zones superposées ne bouchent pas la rue", () => {
+    for (const c of COUCHES) expect(1 - (1 - a(opacitesZones("normales", false)[c], 18.5)) ** 3, c).toBeLessThan(0.7);
+  });
+  test("une zone reste toujours teintée, même réduite à son contour", () => {
+    for (const force of FORCES) for (const z of [14, 16.5, 18.5, 21]) for (const c of ["zones-prudent-fond", "zones-modele-fond", "zones-connu"] as const) expect(a(opacitesZones(force, false)[c], z)).toBeGreaterThan(0.03);
+  });
+  test("du plus léger au plus fort", () => {
+    for (const z of [14, 16.5, 18.5]) for (const c of COUCHES) {
+      const suite = FORCES.map((f) => a(opacitesZones(f, false)[c], z));
+      expect(suite, `${c} ${z}`).toEqual([...suite].sort((x, y) => x - y));
+      expect(Math.max(...suite)).toBeLessThanOrEqual(1);
+    }
+  });
+  test("une zone estompée est toujours plus pâle", () => {
+    for (const force of FORCES) for (const c of COUCHES) for (const z of [14, 16.5, 18.5]) expect(a(opacitesZones(force, true)[c], z)).toBeLessThanOrEqual(a(opacitesZones(force, false)[c], z));
+  });
 });
