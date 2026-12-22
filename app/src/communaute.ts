@@ -1,7 +1,7 @@
 // Les écrans des membres : compte, votes et commentaires d'une fiche, ajout, correction, modération.
 import type { Carte } from "./carte";
 import { type Contributions, fusionner } from "./contributions";
-import type { Camera, LonLat, Paquet, TypeCamera } from "./paquet";
+import { ADRESSE_PAQUET, type Camera, type LonLat, type Paquet, type TypeCamera } from "./paquet";
 import { reduire } from "./photo";
 import type { EtatPosition } from "./position";
 import { COMPTES_OUVERTS, dejaConnecte, ErreurServeur, type FicheMembres, type Profil, type Proposition, type Saisie, Serveur } from "./serveur";
@@ -64,7 +64,7 @@ export class Communaute {
 
   constructor(private publique: Paquet, private ville: Ville, private carte: Carte, private hote: Hote) {
     if (!COMPTES_OUVERTS) return;
-    $("compte").hidden = false;
+    $("espace-membre").hidden = false;
     this.brancher();
     $("membres-absents").addEventListener("click", () => void this.reprendre());
     addEventListener("online", () => void this.reprendre());
@@ -75,7 +75,6 @@ export class Communaute {
   }
 
   private brancher(): void {
-    $("compte").addEventListener("click", () => this.ouvrirCompte());
     $("fiche-connexion").addEventListener("click", () => this.ouvrirCompte());
     $("compte-autre").addEventListener("click", () => {
       this.inscription = !this.inscription;
@@ -202,7 +201,7 @@ export class Communaute {
     if (this.batiments) return;
     const { version } = this.publique.manifest;
     try {
-      const r = await fetch(`${import.meta.env.BASE_URL}paquet/${version}/batiments.json`, { signal: AbortSignal.timeout(20_000) });
+      const r = await fetch(`${ADRESSE_PAQUET}/${version}/batiments.json`, { signal: AbortSignal.timeout(20_000) });
       if (r.ok) this.batiments = lireBatiments(await r.json());
     } catch {
       // Sans eux, les zones ajoutées ne sont pas coupées par les murs : plus grandes, donc prudentes.
@@ -259,7 +258,8 @@ export class Communaute {
 
   // ——— Compte ———
 
-  private ouvrirCompte(): void {
+  ouvrirCompte(): void {
+    if (!COMPTES_OUVERTS) return this.hote.montrer("compte");
     if (!this.chargeA) void this.reprendre();
     this.dessinerCompte();
     this.hote.montrer("compte");
@@ -278,10 +278,14 @@ export class Communaute {
     $("compte-formulaire").hidden = profil !== null || attend;
     $("invitation-bloc").hidden = true;
     for (const id of ["compte-moderation", "compte-inviter", "membre-formulaire"]) $(id).hidden = !moderateur;
-    $("compte-titre").textContent = profil ? `Salut ${profil.pseudo}` : attend ? "Un instant…" : inscription ? "Créer un compte" : "Se connecter";
+    $("compte-titre").textContent = profil ? `Salut ${profil.pseudo}` : "Moi";
     $("compte-sous").textContent = profil
       ? `${{ utilisateur: "Membre", moderateur: "Modérateur", admin: "Administrateur" }[profil.role]} · caméras ajoutées par les membres : ${this.contributions.ajouts.length}`
-      : attend ? "Le serveur des membres n'a pas encore répondu. Tu restes connecté."
+      : "Réglages, aide et espace membre.";
+    $("membre-titre").textContent = profil ? "Espace membre" : attend ? "Un instant…" : inscription ? "Créer un compte" : "Se connecter";
+    $("membre-sous").hidden = profil !== null;
+    $("membre-sous").textContent = attend
+      ? "Le serveur des membres n'a pas encore répondu. Tu restes connecté."
       : inscription
         ? "Il faut un code d'invitation. Aucun e-mail n'est demandé : note bien ton mot de passe."
         : "Pour ajouter des caméras, voter et commenter. La carte marche aussi sans compte.";

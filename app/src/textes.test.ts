@@ -71,3 +71,13 @@ test("l'app ne promet jamais l'invisibilité", async () => {
     expect(readFileSync(f, "utf8")).not.toMatch(/invisible|non filmé/i);
   }
 });
+
+test("le témoin dit ce qu'il sait, au singulier comme au pluriel, sans rien promettre", () => {
+  expect(t.temoin("filme", 1, 4, 100)).toEqual({ titre: "Filmé ici", detail: "1 caméra te voit" });
+  expect(t.temoin("filme", 3, 4, 100).detail).toBe("3 caméras te voient");
+  expect(t.temoin("libre", 0, 1, 50).detail).toBe("1 caméra à 50 m");
+  expect(t.temoin("libre", 0, 0, 50).detail).toBe("Aucune relevée à 50 m");
+  expect(t.temoin("dehors", 0, 0, 50).titre).toBe("Zone non relevée");
+  expect(t.etatLieu("libre", 0).join("")).toMatch(/personne n'a relevées/);
+  expect(t.etatLieu("filme", 2).join("")).toBe("Filmé par 2 caméras connues.");
+});

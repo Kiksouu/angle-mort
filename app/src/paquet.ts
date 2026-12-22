@@ -54,6 +54,9 @@ export interface Paquet {
   bords?: FeatureCollection<Polygon>;
 }
 
+/** Dans l'app Android les écrans sont embarqués, mais les données viennent toujours du site. */
+export const ADRESSE_PAQUET: string = import.meta.env.VITE_PAQUET || `${import.meta.env.BASE_URL}paquet`;
+
 const FORMAT = 3;
 const FICHIERS = ["cameras.geojson", "zones.geojson", "reseau.json", "non_couvertes.geojson", "lieux.json", "contour.geojson"];
 

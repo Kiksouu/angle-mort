@@ -1,4 +1,5 @@
 // Toutes les phrases qui dépendent des données.
+import type { Etat } from "./alentours";
 import { distance } from "./geo";
 import type { ErreurPaquet, Camera, TypeCamera, Zone } from "./paquet";
 import type { ErreurTrajet, Trajet } from "./itineraire";
@@ -188,4 +189,35 @@ export function changements(s: Saisie, depart: Saisie, deplacee: boolean): Chang
   if (s.support && s.support !== depart.support) c.support = s.support;
   if (deplacee && distance(s.point, depart.point) >= 1) c.point = s.point;
   return Object.keys(c).length ? c : null;
+}
+
+// ——— Témoin et alentours ———
+
+const pluriel = (n: number, un: string, plusieurs = `${un}s`): string => `${n} ${n > 1 ? plusieurs : un}`;
+
+/** Ce que dit le témoin en haut de la carte. */
+export function temoin(etat: Etat, voient: number, proches: number, rayon: number): { titre: string; detail: string } {
+  switch (etat) {
+    case "filme":
+      return { titre: "Filmé ici", detail: `${pluriel(voient, "caméra")} ${voient > 1 ? "te voient" : "te voit"}` };
+    case "peut-etre":
+      return { titre: "Peut-être filmé", detail: "Une zone est toute proche" };
+    case "libre":
+      return { titre: "Rien de connu ici", detail: proches ? `${pluriel(proches, "caméra")} à ${rayon} m` : `Aucune relevée à ${rayon} m` };
+    case "dehors":
+      return { titre: "Zone non relevée", detail: "L'app ne sait rien ici" };
+  }
+}
+
+/** Ce qu'on sait d'un lieu touché sur la carte. */
+export function etatLieu(etat: Etat, voient: number): [fort: string, suite: string] {
+  switch (etat) {
+    case "filme":
+      return ["Filmé", ` par ${pluriel(voient, "caméra connue", "caméras connues")}.`];
+    case "peut-etre":
+    case "libre":
+      return ["", "Aucune caméra connue ne voit ce point. Il peut y en avoir que personne n'a relevées."];
+    case "dehors":
+      return ["", HORS_VILLE_DETAIL];
+  }
 }

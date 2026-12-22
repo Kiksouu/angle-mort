@@ -35,10 +35,10 @@ try {
   await entrer("Ana", "code-ana");
   await jusque(visible("compte-connecte"), "compte créé");
   verifier(/Salut Ana/.test(await texte("compte-titre")) && !(await js(visible("compte-moderation"))), `compte : ${await texte("compte-sous")}`);
-  await fermer("compte");
+  await clic("nav-carte");
 
   await clic("ma-position");
-  await jusque(visible("accueil-chiffres"), "position");
+  await jusque(`document.getElementById("temoin").dataset.etat !== "inconnu"`, "position");
   await clic("ajouter");
   await jusque(visible("vue-ajout"), "écran d'ajout");
   await remplir("ajout-direction", "90");
@@ -59,12 +59,12 @@ try {
 
   await entrer("Bob", "code-bob");
   await jusque(visible("compte-connecte"), "bob");
-  await fermer("compte");
+  await clic("nav-carte");
   await etre(lon, lat, 8);
   await clic("ma-position");
   const ouvrirCamera = async () => {
     // Zoomé sur la caméra par « Ma position », elle est au centre de la carte visible.
-    await jusque(visible("accueil-chiffres"), "accueil");
+    await jusque(`document.getElementById("temoin").dataset.etat !== "inconnu"`, "position");
     await new Promise((r) => setTimeout(r, 1000));
     await clic("ma-position"); // la feuille a pris sa taille : le recentrage tombe juste
     await new Promise((r) => setTimeout(r, 2000));
@@ -141,7 +141,7 @@ try {
   await clic("compte-inviter");
   await jusque(visible("invitation-bloc"), "invitation");
   verifier(/^\S{4}-\S{4}-\S{4}$/.test(await texte("invitation")), `invitation : ${(await texte("invitation")).replace(/[a-z0-9]/g, "x")}`);
-  await fermer("compte");
+  await clic("nav-carte");
   await clic("ma-position");
   await ouvrirCamera();
   await jusque(`document.querySelectorAll("#photos img").length === 1 && document.querySelector("#photos img").naturalWidth > 0`, "photo validée");

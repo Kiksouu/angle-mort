@@ -1,16 +1,17 @@
-// Essai de l'app construite dans un vrai Chrome, sans écran.
-// node outils/essai.mjs <adresse de l'app> <dossier des captures>
+// Essai de l'app construite dans un vrai Chrome, sans écran, par parties indépendantes.
+// node outils/essai.mjs <adresse de l'app> <dossier des captures> <partie>
+// Parties : telephone, ordinateur, pieges, retard, petits, refus, neuf, acces, panne, membres. À lancer en parallèle.
 import { pause, hotes, erreurs, cdp, js, jusque, etre, fermer, visible, texte, clic, taper, toucher, taille, photo, verifier, ouvrir, url, fermerChrome } from "./chrome.mjs";
 
-try {
-  const GRENETTE = [5.7277, 45.1907];
+const GRENETTE = [5.7277, 45.1907];
+const FILME = [5.72605, 45.19000];
 
-  for (const [l, h] of [[390, 844], [1440, 900]]) {
+const principal = async (l, h) => {
     await ouvrir(l, h, GRENETTE);
     await photo("1-accueil");
     await clic("ma-position");
-    await jusque(visible("accueil-chiffres"), "position");
-    verifier(/Autour de toi/.test(await texte("vue-accueil")), `${taille()} accueil : ${await texte("accueil-chiffres")}`);
+    await jusque(`document.getElementById("temoin").dataset.etat !== "inconnu"`, "position");
+    verifier(/ici|filmé/i.test(await texte("temoin")), `${taille()} témoin : ${await texte("temoin")}`);
     await photo("2-position");
 
     await clic("chercher");
@@ -27,7 +28,7 @@ try {
     await pause(1200);
     const apres = await js(`parseFloat(document.getElementById("t-filme").textContent.replace(",", "."))`);
     verifier(apres <= avant, `${taille()} curseur vers discret : ${avant} puis ${apres} m filmés`);
-    await js(`document.querySelector("#vue-itineraire [data-fermer]").click()`);
+    await fermer("itineraire");
 
     await clic("mode-placer");
     await jusque(visible("vue-placer"), "où me placer");
@@ -35,16 +36,60 @@ try {
     await photo("5-placer");
     await js(`document.querySelector("#vue-placer [data-fermer]").click()`);
 
-    await clic("calcul");
+    await clic("nav-cameras");
+    await jusque(`document.querySelectorAll("#voisines button").length > 0`, "liste");
+    await js(`document.querySelector("#voisines button").click()`);
     await jusque(visible("vue-fiche"), "fiche");
+    await clic("calcul");
     verifier(true, `${taille()} fiche : ${await texte("vue-fiche")}`);
     await photo("6-calcul");
-    await js(`document.querySelector("#vue-fiche [data-fermer]").click()`);
+    await clic("nav-carte");
     await clic("vue3d");
     await photo("7-3d");
-  }
+};
 
-  // Les pièges relevés en relecture : position imprécise, qui bouge, qui tarde, zone non relevée.
+/** Part de l'écran où l'on voit la carte. */
+const carteVisible = () => js(`(() => { let n = 0, t = 0; for (let x = 6; x < innerWidth; x += 12) for (let y = 6; y < innerHeight; y += 12) { t++; if (document.elementFromPoint(x, y)?.closest(".maplibregl-canvas-container")) n++; } return Math.round((100 * n) / t); })()`);
+
+/** Cibles trop petites, et textes trop pâles, parmi ce qui est affiché. */
+const defauts = () => js(`(() => {
+  const vu = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getClientRects().length > 0;
+  const petites = [...document.querySelectorAll("button, select, input:not(.sr), label.pastille, a.bouton")].filter((e) => vu(e) && !e.closest(".maplibregl-control-container") && !e.matches(".segments input, #poignee"))
+    .map((e) => [e, (e.matches("[type=checkbox]") ? e.closest("label") : e).getBoundingClientRect()]).filter(([, r]) => r.width < 43.5 || r.height < 43.5)
+    .map(([e, r]) => (e.id || e.textContent.trim().slice(0, 20)) + " " + Math.round(r.width) + "×" + Math.round(r.height));
+  const toile = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgb = (c) => { toile.clearRect(0, 0, 1, 1); toile.fillStyle = c; toile.fillRect(0, 0, 1, 1); return [...toile.getImageData(0, 0, 1, 1).data]; };
+  const lum = ([r, g, b]) => { const f = (x) => ((x /= 255) <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const fond = (e) => { for (; e; e = e.parentElement) { if (e.id === "carte") return null; const c = rgb(getComputedStyle(e).backgroundColor); if (c[3] > 250) return c; const b = getComputedStyle(e, "::before"); if (e.matches(".menu [aria-current]")) return rgb(b.backgroundColor); } return null; };
+  const pales = [];
+  for (const e of document.querySelectorAll("body *")) {
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || e.closest("svg, .logo, .maplibregl-map, .sr, #panne") || !vu(e)) continue;
+    const f = fond(e); if (!f) continue;
+    const s = getComputedStyle(e), [x, y] = [lum(rgb(s.color)), lum(f)].sort((a, b) => b - a), k = (x + 0.05) / (y + 0.05), grand = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.6 && s.fontWeight >= 700);
+    if (k < (grand ? 3 : 4.5)) pales.push(e.textContent.trim().slice(0, 24) + " " + k.toFixed(1));
+  }
+  const racine = document.scrollingElement;
+  if (racine.scrollTop || document.body.scrollTop || Math.abs(document.getElementById("menu").getBoundingClientRect().bottom - innerHeight) > 1) petites.push("PAGE DÉCALÉE");
+  return { petites, pales: [...new Set(pales)] };
+})()`);
+
+/** Glisser du doigt, d'un point à un autre. */
+const glisser = async (x, y1, y2) => {
+  const s = (type, y) => cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: 1, clickCount: 1 });
+  await s("mousePressed", y1);
+  for (let k = 1; k <= 6; k++) { await s("mouseMoved", y1 + ((y2 - y1) * k) / 6); await pause(30); }
+  await s("mouseReleased", y2);
+  await pause(600);
+};
+const milieu = (id) => js(`(() => { const r = document.getElementById("${id}").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+const regler = async (cle, valeur) => { await js(`document.querySelector('[data-reglage="${cle}"]${valeur === undefined ? "" : `[value="${valeur}"]`}').click()`); await pause(300); };
+const premiereFiche = async () => { await clic("nav-cameras"); await jusque(`document.querySelectorAll("#voisines button").length > 0`, "liste"); await js(`document.querySelector("#voisines button").click()`); await jusque(visible("vue-fiche"), "fiche"); };
+
+const PARTIES = {
+  telephone: () => principal(390, 844),
+  ordinateur: () => principal(1440, 900),
+
+  async pieges() {
   await ouvrir(390, 844, [5.743852, 45.184544, 2000]);
   await clic("mode-placer");
   await jusque(visible("vue-choix"), "position imprécise");
@@ -80,17 +125,19 @@ try {
   await clic("bout-arrivee");
   const loin = await allerA("notre dame");
   verifier(/km/.test(loin), `départ « Ma position » relu : ${pres} puis ${loin}`);
+  },
 
+  async retard() {
   // Une réponse du GPS qui arrive trop tard ne prend pas la place de l'écran ouvert.
   await ouvrir(390, 844, GRENETTE);
   await js(`navigator.geolocation.watchPosition = (ok) => { window.repondre = () => ok({ coords: { longitude: ${GRENETTE[0]}, latitude: ${GRENETTE[1]}, accuracy: 8 } }); return 1; }`);
   await clic("mode-placer");
   await jusque(visible("vue-attente"), "écran d'attente");
   await photo("14-attente");
-  await clic("calcul");
+  await clic("nav-cameras");
   await js(`window.repondre()`);
   await pause(300);
-  verifier(await js(visible("vue-fiche")), "réponse tardive du GPS : la fiche reste ouverte");
+  verifier(await js(visible("vue-cameras")), "réponse tardive du GPS : la liste reste ouverte");
 
   await ouvrir(390, 844, [5.7365, 45.2035]);
   await clic("mode-placer");
@@ -98,7 +145,15 @@ try {
   verifier(/en dehors/.test(await texte("placer-titre")), `147 m après la limite : ${await texte("placer-titre")}`);
   await photo("11-hors-contour");
 
-  for (const [l, h] of [[667, 375], [844, 390], [360, 640], [375, 553]]) {
+  await ouvrir(390, 844, [4.8357, 45.764]);
+  await clic("ma-position");
+  await jusque(`document.getElementById("temoin").dataset.etat === "dehors"`, "hors de la ville");
+  await clic("nav-cameras");
+  verifier(/dehors/.test(await texte("cameras-titre")) && !/aucune/i.test(await texte("vue-cameras")), `à Lyon : ${await texte("temoin")} / ${await texte("cameras-sous")}`);
+  },
+
+  async petits() {
+  for (const [l, h] of [[667, 375], [844, 390], [360, 640], [375, 553], [320, 568]]) {
     await ouvrir(l, h, GRENETTE);
     await clic("chercher");
     await taper("notre dame");
@@ -107,14 +162,16 @@ try {
     await js(`document.querySelector("#lieux button").click()`);
     await jusque(visible("trajet-resultat"), "trajet");
     await photo("13-itineraire");
-    const caches = await js(`["chercher", "mode-itineraire", "mode-placer", "calcul", "ma-position"].filter((id) => {
+    const caches = await js(`["chercher", "temoin", "aide-carte", "ma-position", "mode-itineraire", "mode-placer", "nav-carte", "nav-cameras", "compte"].filter((id) => {
       const r = document.getElementById(id).getBoundingClientRect();
       const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       return !e?.closest("#" + id);
     }).join(", ")`);
     verifier(!caches, `${taille()} boutons atteignables${caches ? `, sauf ${caches}` : ""}`);
   }
+  },
 
+  async refus() {
   await ouvrir(390, 844, null);
   await clic("ma-position");
   await jusque(visible("avis"), "avis de refus");
@@ -126,16 +183,130 @@ try {
   await toucher(190, 330);
   await jusque(visible("vue-placer"), "placer depuis la carte");
   verifier(true, `point touché : ${await texte("placer-titre")}`);
+  },
 
-  await ouvrir(390, 844, [4.8357, 45.764]);
-  await clic("ma-position");
-  await jusque(`/dehors/.test(document.getElementById("accueil-titre").textContent)`, "hors de la ville");
-  verifier(!/aucune/i.test(await texte("vue-accueil")), `à Lyon : ${await texte("accueil-titre")} ${await texte("accueil-sous")}`);
+  async neuf() {
+    await ouvrir(390, 844, FILME);
+    await jusque(`document.body.dataset.bandeau === "non"`, "bandeau parti");
+    await pause(700);
+    const part = await carteVisible();
+    verifier(part >= 70, `au repos, on voit la carte sur ${part} % de l'écran`);
+    await clic("temoin");
+    await jusque(`document.getElementById("temoin").dataset.etat === "filme"`, "filmé");
+    verifier(await js(`document.body.classList.contains("filme")`), `le témoin : ${await texte("temoin")}`);
+    await photo("20-filme");
 
-  verifier(erreurs.length === 0, `erreurs : ${erreurs.join(" | ") || "aucune"}`);
-  const attendus = new Set([new URL(url).host, "tiles.openfreemap.org"]);
-  verifier([...hotes].every((h) => attendus.has(h)), `hôtes contactés : ${[...hotes].join(", ")}`);
+    await premiereFiche();
+    verifier((await js(`document.body.dataset.bandeau`)) === "non", "sur une fiche, pas de bandeau");
+    await jusque(visible("fiche-rues"), "rues nommées");
+    verifier(/^Elle voit : /.test(await texte("fiche-rues")), await texte("fiche-rues"));
+    await clic("fiche-isoler");
+    await clic("nav-carte");
+    verifier(await js(visible("isolee")), "une seule caméra : l'avertissement reste sur la carte");
+    await clic("mode-placer");
+    await jusque(visible("vue-placer"), "placer");
+    verifier(!(await js(visible("isolee"))), "« Me placer » remontre toutes les caméras");
+    await clic("nav-carte");
 
+    await premiereFiche();
+    await pause(900);
+    let [x, y] = await milieu("poignee");
+    await glisser(x, y, y + 90);
+    verifier((await js(`document.getElementById("feuille").dataset.taille`)) === "reduite", "tirer vers le bas baisse le panneau");
+    [x, y] = await milieu("poignee");
+    await glisser(x, y, y - 80);
+    verifier((await js(`document.getElementById("feuille").dataset.taille`)) === "normale", "tirer vers le haut le remonte");
+    [x, y] = await milieu("poignee");
+    await glisser(x, y, y + 260);
+    verifier(!(await js(visible("feuille"))), "tirer loin l'enlève");
+
+    let trouve = false;
+    for (let k = 0; k < 60 && !trouve; k++) {
+      await toucher(50 + (k % 10) * 32, 180 + Math.floor(k / 10) * 60);
+      await pause(120);
+      trouve = await js(visible("vue-repere"));
+      if (!trouve) await clic("nav-carte");
+    }
+    verifier(trouve, `toucher un lieu : ${trouve ? await texte("vue-repere") : "rien trouvé"}`);
+    await photo("21-lieu");
+
+    await clic("compte");
+    await clic("vers-reglages");
+    await regler("theme", "clair");
+    const avant = await js(`getComputedStyle(document.body).backgroundColor`);
+    // Plusieurs changements d'affilée, sans attendre que la carte suive.
+    await js(`for (const v of ["sombre", "clair", "sombre"]) document.querySelector('[data-reglage="theme"][value="' + v + '"]').click()`);
+    await regler("palette", "plan");
+    await regler("commerces");
+    await regler("rayon", "200");
+    await pause(1200);
+    verifier((await js(`getComputedStyle(document.body).backgroundColor`)) !== avant, "thème sombre sans recharger");
+    await clic("nav-carte");
+    await photo("22-plan-nuit");
+    await ouvrir(390, 844, FILME);
+    await clic("compte");
+    await clic("vers-reglages");
+    const gardes = await js(`["theme", "palette", "rayon"].map((c) => document.querySelector('[data-reglage="' + c + '"]:checked').value).join() + document.querySelector('[data-reglage="commerces"]').checked`);
+    verifier(gardes === "sombre,plan,200false", `réglages gardés : ${gardes}`);
+    await clic("reglages-origine");
+    await pause(500);
+    verifier((await js(`document.querySelector('[data-reglage="palette"]:checked').value`)) === "riso", "réglages d'origine remis");
+  },
+
+  async acces() {
+    for (const theme of ["light", "dark"]) {
+      await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+      await ouvrir(390, 844, FILME);
+      await jusque(`document.body.dataset.bandeau === "non"`, "bandeau parti");
+      const noter = async (nom) => { await pause(650); const d = await defauts(); verifier(!d.petites.length && !d.pales.length, `${theme} ${nom} ${d.petites.length ? `trop petits : ${d.petites.join(", ")}` : ""} ${d.pales.length ? `trop pâles : ${d.pales.join(", ")}` : ""}`); };
+      await noter("carte");
+      await clic("ma-position"); await jusque(`document.getElementById("temoin").dataset.etat !== "inconnu"`, "position"); await noter("position");
+      await premiereFiche(); await clic("calcul"); await noter("fiche");
+      await clic("nav-cameras"); await noter("caméras");
+      await clic("compte"); await noter("moi"); await clic("vers-reglages"); await noter("réglages"); await fermer("reglages"); await clic("vers-legende"); await noter("explication");
+      await clic("mode-itineraire"); await noter("recherche"); await taper("notre dame"); await pause(300); await js(`document.querySelector("#lieux button").click()`); await jusque(visible("trajet-resultat"), "trajet"); await noter("trajet");
+      await clic("mode-placer"); await jusque(visible("vue-placer"), "placer"); await noter("me placer");
+    }
+    // Au clavier seul : ouvrir une caméra depuis la liste, puis revenir.
+    await clic("nav-cameras");
+    await js(`document.querySelector("#voisines button").focus()`);
+    for (const type of ["keyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+    await jusque(visible("vue-fiche"), "fiche au clavier");
+    const echap = async () => { for (const type of ["keyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await pause(200); };
+    await echap();
+    verifier(await js(visible("vue-cameras")), "Échap ramène à la liste");
+    await echap();
+    verifier(!(await js(visible("feuille"))), "puis à la carte");
+    await ouvrir(195, 422, FILME);
+    await pause(3200);
+    const part = await carteVisible();
+    verifier(part >= 25, `texte agrandi à 200 % : carte visible à ${part} %`);
+    await photo("23-zoom");
+  },
+
+  /** Avec outils/faux-serveur.mjs : les écrans des membres, dans les deux thèmes. */
+  async membres() {
+    for (const theme of ["light", "dark"]) {
+      await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+      await ouvrir(390, 844, [5.7281, 45.1909]);
+      const noter = async (nom) => { await pause(700); const d = await defauts(); verifier(!d.petites.length && !d.pales.length, `${theme} ${nom} ${d.petites.length ? `trop petits : ${d.petites.join(", ")}` : ""} ${d.pales.length ? `trop pâles : ${d.pales.join(", ")}` : ""}`); await photo(`m-${theme}-${nom}`); };
+      await clic("compte");
+      if (theme === "light") {
+        await js(`document.getElementById("compte-pseudo").value = "Lea"; document.getElementById("compte-passe").value = "mot de passe"`);
+        await clic("compte-entrer");
+      }
+      await jusque(visible("compte-connecte"), "connexion");
+      verifier((await texte("compte-titre")) === "Salut Lea" && !(await js(visible("membre-sous"))), `${theme} ${await texte("compte-sous")}`);
+      await noter("compte");
+      await clic("compte-moderation"); await jusque(visible("vue-moderation"), "modération"); await noter("moderation");
+      await fermer("moderation"); await jusque(visible("vue-compte"), "retour au compte");
+      await clic("nav-carte"); await clic("ma-position"); await pause(1200);
+      await premiereFiche(); await jusque(visible("fiche-membres"), "partie membres"); await js(`document.getElementById("fiche-membres").scrollIntoView()`); await noter("fiche");
+      await clic("nav-carte"); await clic("ajouter"); await jusque(visible("vue-ajout"), "ajout"); await noter("ajout");
+    }
+  },
+
+  async panne() {
   await cdp("Network.setBlockedURLs", { urls: ["*/paquet/*"] });
   await cdp("Page.navigate", { url: "about:blank" });
   await cdp("Page.navigate", { url });
@@ -146,8 +317,18 @@ try {
   await clic("reessayer");
   await jusque(`!document.body.classList.contains("sans-carte")`, "nouvel essai réussi");
   verifier(true, "réessayer relance l'app");
+  },
+};
+
+try {
+  const partie = process.argv[4];
+  await PARTIES[partie]();
+  if (partie !== "panne") verifier(erreurs.length === 0, `${partie} : ${erreurs.join(" | ") || "aucune erreur"}`);
+  const attendus = new Set([new URL(url).host, "tiles.openfreemap.org", ...(partie === "membres" ? ["127.0.0.1:5530"] : [])]);
+  verifier([...hotes].every((h) => attendus.has(h)), `${partie} : hôtes contactés ${[...hotes].join(", ")}`);
 } catch (e) {
-  verifier(false, e.message);
+  verifier(false, `${process.argv[4]} : ${e.message}`);
+  await photo(`echec-${process.argv[4]}`);
 } finally {
   fermerChrome();
 }

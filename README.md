@@ -25,6 +25,7 @@ L'app lit les données dans `dist/paquet`, que construit le [pipeline](pipeline/
 |---|---|
 | `app/` | l'app web |
 | `serveur/` | la base des membres : comptes, ajouts, votes, modération (Supabase) |
+| `android/` | l'édition Play Store, préparée et jamais publiée |
 | `iphone/` | l'emballage iPhone, compilé par `iphone.yml` et publié dans les versions |
 | `pipeline/` | la construction nocturne des données |
 
@@ -32,7 +33,7 @@ Essais sur les vraies données, après `npm run build` :
 
 ```
 PAQUET=../dist/paquet/<version> npx vitest run --config outils/vitest.config.ts
-node outils/essai.mjs <adresse de l'app> captures
+node outils/essai.mjs <adresse de l'app> captures <partie>
 ```
 
 ## Publication

@@ -1,0 +1,11 @@
+{
+  "name": "angle-mort-android",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/geolocation": "9.0.1",
+    "@capgo/native-purchases": "9.0.1"
+  }
+}

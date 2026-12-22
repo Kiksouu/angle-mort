@@ -1,17 +1,24 @@
-// Les écrans : une feuille au bas de la carte, une vue à la fois.
-import type { Carte } from "./carte";
+// Les écrans : la carte, un menu en bas, et un panneau qui ne montre qu'une vue à la fois.
+import { camerasAutour, etatIci, type Etat, ruesVues } from "./alentours";
+import type { Carte, Repere } from "./carte";
 import { Communaute } from "./communaute";
+import { Feuille, type Taille } from "./feuille";
 import { distance } from "./geo";
 import { calculer, ErreurTrajet } from "./itineraire";
+import { ANNONCES, annonceDuJour, boutiqueNative, EDITION, Pro } from "./offre";
 import type { LonLat } from "./paquet";
 import { plusProcheLibre } from "./placer";
 import { type EtatPosition, Gps } from "./position";
 import { chercher } from "./recherche";
+import { DEFAUTS, type Reglages, type Valeurs } from "./reglages";
 import * as textes from "./textes";
+import { aspectDe, habillerPage, surTheme } from "./theme";
 import { dansLaVille, type FicheCamera, type Ville } from "./ville";
 import { morceauxFilmes, zonesTraversees } from "./zones";
 
-type Vue = "accueil" | "recherche" | "attente" | "choix" | "itineraire" | "placer" | "fiche" | "compte" | "ajout" | "moderation";
+type Vue =
+  | "accueil" | "recherche" | "attente" | "choix" | "itineraire" | "placer" | "fiche" | "repere" | "cameras" | "legende"
+  | "compte" | "reglages" | "pro" | "ajout" | "moderation";
 /** Ce qu'un lieu choisi va servir à faire. */
 type But = "depart" | "arrivee" | "placer";
 
@@ -25,12 +32,28 @@ interface Bout {
 /** Déplacement à partir duquel « Où me placer » se recalcule. */
 const BOUGE_M = 3;
 const AVIS_MS = 7000;
+const LANCEMENT_MS = 2600;
+const LISTE_MAX = 40;
+/** Écrans de menu : ils prennent toute la hauteur, avec le bandeau. Les autres laissent voir la carte. */
+const HAUTES = new Set<Vue>(["cameras", "legende", "compte", "reglages", "pro", "moderation"]);
+const HABITS = new Set<keyof Valeurs>(["theme", "palette", "encre", "zones", "transports", "commerces", "restos", "services", "culture", "densite"]);
 
-const ICONES = { fixe: "cam-fixe", dome: "cam-dome", rotative: "cam-rotative", panoramique: "cam-panoramique", inconnu: "cam-dome" };
+const ICONES = { fixe: "cam-fixe", dome: "cam-dome", rotative: "cam-rotative", panoramique: "cam-panoramique", inconnu: "cam-inconnue" };
 const TITRES: Record<But, string> = { depart: "D'où pars-tu ?", arrivee: "Où vas-tu ?", placer: "Autour de quel endroit ?" };
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const presser = (id: string, oui: boolean) => $(id).setAttribute("aria-pressed", String(oui));
+
+function icone(nom: string, classe = "ico", cap = 0): SVGSVGElement {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", classe);
+  svg.setAttribute("aria-hidden", "true");
+  if (cap) svg.style.transform = `rotate(${Math.round(cap)}deg)`;
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `icons.svg#${nom}`);
+  svg.append(use);
+  return svg;
+}
 
 export class Interface {
   private vue: Vue = "accueil";
@@ -46,9 +69,21 @@ export class Interface {
   private calcul = false;
   private fiche: FicheCamera | null = null;
   private minuterie = 0;
+  private feuille: Feuille;
+  /** Où ramène la fermeture d'une fiche ou d'une aide ouverte depuis une liste. */
+  private retour: Vue = "accueil";
+  private seule: { id: string; auto: boolean } | null = null;
+  private etat: Etat | null = null;
+  private listeFaite: { point: LonLat; cle: string } | null = null;
+  private repere: Repere | null = null;
+  private veille: WakeLockSentinel | null = null;
+  private pro = new Pro(localStorage);
+  private boutique = boutiqueNative(window as never);
+  private lancement = true;
 
-  constructor(private ville: Ville, private carte: Carte) {
+  constructor(private ville: Ville, private carte: Carte, private reglages: Reglages) {
     const { manifest } = ville.paquet;
+    this.feuille = new Feuille($("feuille"), $("poignee"), () => this.surTaille(), () => this.montrer("accueil"));
     this.compter();
     $("compteur").hidden = false;
     $("donnees").textContent =
@@ -64,7 +99,25 @@ export class Interface {
       mesurer: () => this.mesurer(),
       changerVille: (nouvelle) => this.changerVille(nouvelle),
     });
+    this.brancherReglages();
+    this.brancherPro();
+    $<HTMLInputElement>("discretion").value = String(this.reglages.lire("discretion"));
+    $("legende-modele").hidden = !ville.paquet.zones.features.some((z) => z.properties.confiance === "modele");
+    if (this.reglages.lire("relief")) this.basculer3d();
     this.montrer("accueil");
+  }
+
+  /** L'écran rose du lancement se replie dans le bandeau, qui s'en va à son tour. */
+  accueillir(): void {
+    const panne = $("panne");
+    panne.classList.add("replie");
+    const finir = () => (panne.hidden = true);
+    panne.addEventListener("animationend", finir, { once: true });
+    setTimeout(finir, 900);
+    setTimeout(() => {
+      this.lancement = false;
+      this.bandeau();
+    }, LANCEMENT_MS);
   }
 
   private compter(): void {
@@ -76,7 +129,9 @@ export class Interface {
     this.ville = ville;
     this.carte.changerVille(ville);
     this.compter();
-    if (this.vue === "accueil") this.accueil();
+    this.temoin();
+    this.listeFaite = null;
+    if (this.vue === "cameras") this.lister();
     if (this.vue === "itineraire") this.tracer(false);
     if (this.vue === "placer" && this.lieuPlacer) this.placer(this.lieuPlacer, this.precisionPlacer, false);
     if (this.fiche) {
@@ -94,7 +149,27 @@ export class Interface {
   }
 
   private brancher(): void {
-    this.carte.surAppui((point, fiche) => this.appui(point, fiche));
+    this.carte.surAppui((point, fiche, repere) => this.appui(point, fiche, repere));
+    this.carte.surGeste((enCours) => document.body.classList.toggle("glisse", enCours && this.vue !== "ajout"));
+    // Un second appui sur l'onglet ouvert ramène à la carte.
+    const onglet = (id: string, vues: Vue[], ouvrir: () => void) =>
+      $(id).addEventListener("click", () => (vues.includes(this.vue) ? this.quitter() : ouvrir()));
+    $("nav-carte").addEventListener("click", () => this.quitter());
+    onglet("nav-cameras", ["cameras"], () => this.montrer("cameras"));
+    onglet("compte", ["compte"], () => this.communaute.ouvrirCompte());
+    $("temoin").addEventListener("click", () => (this.gps.actuelle ? this.montrer("cameras") : void this.maPosition()));
+    $("aide-carte").addEventListener("click", () => this.ouvrirDepuis("legende"));
+    $("vers-legende").addEventListener("click", () => this.ouvrirDepuis("legende"));
+    $("vers-reglages").addEventListener("click", () => this.montrer("reglages"));
+    $("vers-pro").addEventListener("click", () => this.montrer("pro"));
+    $("cameras-position").addEventListener("click", () => void this.maPosition());
+    $("isolee-tout").addEventListener("click", () => this.isoler(null));
+    $("fiche-isoler").addEventListener("click", () => this.isoler(this.seule ? null : { id: this.fiche!.camera.id, auto: false }));
+    $("repere-aller").addEventListener("click", () => {
+      this.arrivee = { nom: this.repere!.nom, point: this.repere!.point };
+      void this.itineraire();
+    });
+    $("repere-placer").addEventListener("click", () => this.placer({ nom: this.repere!.nom, point: this.repere!.point }, 0, true));
     document.querySelectorAll("[data-fermer]").forEach((b) => b.addEventListener("click", () => this.fermer()));
     $("chercher").addEventListener("click", () => this.rechercher("arrivee"));
     $("mode-itineraire").addEventListener("click", () => {
@@ -105,11 +180,7 @@ export class Interface {
     $("mode-placer").addEventListener("click", () => (this.vue === "placer" ? this.fermer() : void this.placerIci()));
     $("placer-ailleurs").addEventListener("click", () => this.choisirSurLaCarte("placer"));
     $("calcul").addEventListener("click", () => this.basculerCalcul());
-    $("vue3d").addEventListener("click", () => {
-      const actif = $("vue3d").getAttribute("aria-pressed") !== "true";
-      presser("vue3d", actif);
-      this.carte.regler3d(actif);
-    });
+    $("vue3d").addEventListener("click", () => this.basculer3d());
     $("ma-position").addEventListener("click", () => void this.maPosition());
     $("bout-depart").addEventListener("click", () => this.rechercher("depart"));
     $("bout-arrivee").addEventListener("click", () => this.rechercher("arrivee"));
@@ -125,8 +196,12 @@ export class Interface {
       clearTimeout(this.minuterie);
       this.minuterie = window.setTimeout(() => this.tracer(false), 40);
     });
+    // Retenu au lâcher : la prochaine fois, le curseur repart de là.
+    $("discretion").addEventListener("change", () => this.reglages.regler("discretion", $<HTMLInputElement>("discretion").valueAsNumber));
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this.vue !== "accueil") this.fermer();
+      if (e.key !== "Escape") return;
+      if (this.vue !== "accueil") this.fermer();
+      else if (this.seule) this.isoler(null);
     });
     // La feuille change de hauteur avec son contenu ; les boutons flottants la suivent.
     const mesurer = () => this.mesurer();
@@ -139,11 +214,13 @@ export class Interface {
   private mesurer(): void {
     const feuille = $("feuille").getBoundingClientRect();
     const racine = document.documentElement.style;
-    racine.setProperty("--feuille", `${feuille.height}px`);
-    // Place restante entre les modes et la feuille : la 3D s'efface d'abord, « Ma position » en dernier.
-    const place = feuille.width < innerWidth * 0.7 ? Infinity : feuille.top - $("haut").getBoundingClientRect().bottom;
-    document.body.classList.toggle("sans-3d", place < 130);
-    document.body.classList.toggle("sans-outils", place < 60);
+    // Sur un grand écran ou un téléphone couché, le panneau est à côté : rien à pousser.
+    const dessous = feuille.height > 0 && feuille.width >= innerWidth * 0.7;
+    racine.setProperty("--feuille", `${dessous ? feuille.height : 0}px`);
+    // Place restante au-dessus du panneau : la 3D s'efface d'abord, « Ma position » en dernier.
+    const place = dessous ? feuille.top - $("haut").getBoundingClientRect().bottom : Infinity;
+    document.body.classList.toggle("sans-3d", place < 140);
+    document.body.classList.toggle("sans-outils", place < 74);
     // Le clavier de l'iPhone recouvre la page sans la réduire.
     racine.setProperty("--visible", `${visualViewport?.height ?? innerHeight}px`);
     racine.setProperty("--decalage", `${visualViewport?.offsetTop ?? 0}px`);
@@ -155,50 +232,102 @@ export class Interface {
 
   private montrer(vue: Vue): void {
     const change = vue !== this.vue;
+    const auPanneau = $("feuille").contains(document.activeElement);
     this.vue = vue;
     this.jeton++;
     document.body.classList.toggle("cherche", vue === "recherche");
+    document.body.dataset.feuille = vue === "accueil" ? "non" : "oui";
+    $("feuille").hidden = vue === "accueil";
     $("viseur").hidden = vue !== "ajout";
     if (vue !== "ajout") this.carte.apercu(null);
     document.querySelectorAll<HTMLElement>(".vue").forEach((v) => (v.hidden = v.id !== `vue-${vue}`));
-    presser("mode-itineraire", vue === "itineraire");
-    presser("mode-placer", vue === "placer");
     if (vue !== "itineraire") this.carte.trajet(null);
     if (vue !== "placer") this.carte.horsChamp(null);
+    if (vue !== "repere") this.carte.marquer(null);
     if (vue !== "fiche") {
       this.fiche = null;
       this.calcul = false;
       presser("calcul", false);
       this.carte.selection(null, false);
+      // Un trajet ou une cachette calculés sans voir toutes les caméras tromperaient.
+      if (this.seule && (this.seule.auto || vue === "itineraire" || vue === "placer")) this.isoler(null);
     }
-    if (vue === "accueil") this.accueil();
+    if (vue === "cameras") this.lister();
+    if (vue === "compte" || vue === "pro") void this.dessinerPro();
     if (change) {
+      this.feuille.regler(HAUTES.has(vue) ? "haute" : "normale");
       $("feuille").scrollTop = 0;
-      $(`vue-${vue}`).querySelector<HTMLElement>("h2")!.focus({ preventScroll: true });
+      const cible = vue === "accueil" ? (auPanneau ? $("nav-carte") : null) : $(`vue-${vue}`).querySelector<HTMLElement>("h2");
+      cible?.focus({ preventScroll: true });
+    } else this.surTaille();
+    this.temoin();
+  }
+
+  private surTaille(): void {
+    this.bandeau();
+    this.onglets();
+    this.mesurer();
+  }
+
+  /** Le bandeau n'apparaît qu'au lancement et au-dessus d'un écran de menu ouvert en grand. */
+  private bandeau(): void {
+    const taille: Taille | null = this.vue === "accueil" ? null : this.feuille.taille;
+    document.body.dataset.bandeau = this.vue !== "recherche" && (this.lancement || taille === "haute") ? "oui" : "non";
+  }
+
+  private onglets(): void {
+    const { vue, but, retour } = this;
+    const lieu = vue === "recherche" || vue === "attente" || vue === "choix";
+    const actif =
+      vue === "itineraire" || (lieu && but !== "placer") ? "mode-itineraire"
+      : vue === "placer" || lieu ? "mode-placer"
+      : vue === "cameras" || (vue === "fiche" && retour === "cameras") ? "nav-cameras"
+      : vue === "compte" || vue === "reglages" || vue === "pro" || vue === "moderation" || (vue === "legende" && retour === "compte") ? "compte"
+      : "nav-carte";
+    for (const b of document.querySelectorAll<HTMLElement>("#menu button")) {
+      if (b.id === actif) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
     }
+  }
+
+  /** Retient d'où l'on vient, pour y revenir en fermant. */
+  private ouvrirDepuis(vue: "legende" | "fiche"): void {
+    this.retour = this.vue === "cameras" || this.vue === "compte" ? this.vue : this.vue === vue ? this.retour : "accueil";
+    this.montrer(vue);
+  }
+
+  /** Tout refermer : la carte, rien d'autre. */
+  private quitter(): void {
+    this.depart = this.arrivee = null;
+    this.montrer("accueil");
   }
 
   private fermer(): void {
     // Fermer un choix de départ ou d'arrivée ramène au trajet en cours, s'il y en a un.
     const enCours = (this.vue === "recherche" || this.vue === "choix") && this.but !== "placer" && this.depart && this.arrivee;
-    if (enCours) void this.itineraire();
-    else {
-      this.depart = this.arrivee = null;
-      this.montrer("accueil");
-    }
+    if (enCours) return void this.itineraire();
+    if (this.vue === "reglages" || this.vue === "pro" || this.vue === "moderation") return this.communaute.ouvrirCompte();
+    if ((this.vue === "legende" || this.vue === "fiche") && this.retour === "compte") return this.communaute.ouvrirCompte();
+    if (this.vue === "fiche" && this.retour === "cameras") return this.montrer("cameras");
+    this.quitter();
   }
 
-  private appui(point: LonLat, fiche: FicheCamera | null): void {
-    if (this.vue === "ajout") this.communaute.viser(point);
-    else if (this.vue === "choix") void this.choisir(this.but, { nom: "Point sur la carte", point });
-    else if (fiche && this.vue !== "itineraire" && this.vue !== "placer") this.ouvrirFiche(fiche);
+  private appui(point: LonLat, fiche: FicheCamera | null, repere: Repere | null): void {
+    if (this.vue === "ajout") return this.communaute.viser(point);
+    if (this.vue === "choix") return void this.choisir(this.but, { nom: repere?.nom ?? "Point sur la carte", point: repere?.point ?? point });
+    if (this.vue === "itineraire" || this.vue === "placer") return;
+    if (fiche) this.ouvrirFiche(fiche);
+    else if (repere) this.ouvrirRepere(repere);
+    // Toucher le vide baisse ce qui cache la carte.
+    else if (this.vue === "fiche" || this.vue === "repere") this.quitter();
   }
 
   // ——— Position ———
 
   private surPosition(e: EtatPosition): void {
     this.carte.moi(e.etat === "ok" ? e.point : null);
-    if (this.vue === "accueil") this.accueil();
+    this.temoin();
+    if (this.vue === "cameras") this.lister();
     if (this.vue === "placer" && this.lieuPlacer?.moi) {
       if (e.etat !== "ok") this.avertir(textes.positionIndisponible(e));
       else if (distance(e.point, this.lieuPlacer.point) >= BOUGE_M || Math.abs(e.precisionM - this.precisionPlacer) > 5) this.placerSurMoi(false);
@@ -223,7 +352,6 @@ export class Interface {
     if (jeton !== this.jeton) return;
     if (e.etat !== "ok") return this.avertir(textes.positionIndisponible(e));
     this.carte.cadrer([e.point], 17.5);
-    if (this.vue === "accueil") return;
     if (!dansLaVille(this.ville, e.point)) this.avertir(`${textes.HORS_VILLE} ${textes.HORS_VILLE_DETAIL}`);
     else if (e.precisionM > textes.PRECISION_CORRECTE_M) this.avertir(textes.position(e)!);
   }
@@ -235,20 +363,84 @@ export class Interface {
     this.minuterieAvis = window.setTimeout(() => ($("avis").hidden = true), AVIS_MS);
   }
 
-  private accueil(): void {
+  // ——— Suis-je filmé ? ———
+
+  private temoin(): void {
     const e = this.gps.actuelle;
-    const dedans = e && dansLaVille(this.ville, e.point);
-    $("accueil-chiffres").hidden = !dedans;
-    $("accueil-titre").textContent = !e ? "Qui filme ici ?" : dedans ? "Autour de toi" : textes.HORS_VILLE;
-    $("accueil-sous").textContent =
-      e && !dedans ? textes.HORS_VILLE_DETAIL : (e && textes.position(e)) || "Touche une caméra ou sa zone pour savoir ce qu'elle voit.";
-    if (!dedans) return;
-    $("proches").textContent = String([...this.ville.fiches.values()].filter((f) => distance(f.point, e.point) <= 100).length);
-    const filme = this.ville.zones.en(e.point).length > 0;
-    // Le GPS n'est jamais exact : à portée d'erreur d'une zone, l'app ne tranche pas.
-    const proche = this.ville.zones.en(e.point, e.precisionM).length > 0;
-    $("filme").textContent = filme ? "oui" : proche ? "peut-être" : "rien de connu";
-    $("filme").className = filme || proche ? "rose" : "";
+    const rayon = this.reglages.lire("rayon");
+    const autour = e ? camerasAutour(this.ville, e.point, rayon) : [];
+    const etat = e ? etatIci(this.ville, e.point, e.precisionM) : null;
+    const t = etat ? textes.temoin(etat, autour.filter((v) => v.teVoit).length, autour.length, rayon) : { titre: "Suis-je filmé ici ?", detail: "Touche pour savoir" };
+    $("temoin").dataset.etat = etat ?? "inconnu";
+    $("temoin-titre").textContent = t.titre;
+    $("temoin-detail").textContent = (e && textes.position(e)) || t.detail;
+    document.body.classList.toggle("filme", etat === "filme" && this.reglages.lire("viseur"));
+    if (etat === this.etat) return;
+    // Annoncé et vibré seulement quand ça change, pas à chaque pas.
+    if (etat) $("temoin-annonce").textContent = `${t.titre}. ${t.detail}.`;
+    if (etat === "filme" && this.reglages.lire("vibrer")) navigator.vibrate?.([90, 60, 90]);
+    this.etat = etat;
+  }
+
+  private lister(): void {
+    const e = this.gps.actuelle;
+    const rayon = this.reglages.lire("rayon");
+    const centre = e?.point ?? this.carte.centre();
+    const autour = camerasAutour(this.ville, centre, rayon);
+    const cle = `${rayon} ${!!e} ${autour.map((v) => v.fiche.camera.id + v.teVoit).join()}`;
+    // Refaire la liste à chaque seconde ferait perdre sa place à qui la lit ou la parcourt au clavier.
+    if (this.listeFaite && this.listeFaite.cle === cle && distance(this.listeFaite.point, centre) < BOUGE_M) return;
+    this.listeFaite = { point: centre, cle };
+    const etat = e && etatIci(this.ville, e.point, e.precisionM);
+    $("cameras-titre").textContent = !e ? "Dans ce coin" : etat === "dehors" ? textes.HORS_VILLE : "Autour de toi";
+    $("cameras-sous").textContent = !e
+      ? "Autour du centre de la carte. Avec ta position, la liste te suit."
+      : etat === "dehors" ? textes.HORS_VILLE_DETAIL : textes.position(e) ?? "La liste te suit quand tu marches.";
+    $("cameras-position").hidden = !!e;
+    $("accueil-chiffres").hidden = !e || etat === "dehors";
+    $("proches").textContent = String(autour.length);
+    $("proches-rayon").textContent = `à ${rayon} m`;
+    $("filme").textContent = etat === "filme" ? "oui" : etat === "peut-etre" ? "peut-être" : "rien de connu";
+    $("filme").className = etat === "filme" || etat === "peut-etre" ? "rose" : "";
+    const lignes = autour.slice(0, LISTE_MAX).map((v) => {
+      const b = document.createElement("button");
+      const texte = document.createElement("span");
+      const [nom, detail] = [document.createElement("b"), document.createElement("small")];
+      nom.textContent = textes.typeCamera(v.fiche.camera);
+      detail.textContent = e && v.teVoit ? "Te voit" : v.teVoit ? "Voit ce point" : textes.source(v.fiche.camera);
+      detail.className = v.teVoit ? "voit" : "";
+      texte.append(nom, detail);
+      const m = document.createElement("span");
+      m.className = "num";
+      m.textContent = textes.metres(v.distanceM);
+      b.append(icone(ICONES[v.fiche.camera.type]), texte, m, icone("fleche", "cap", v.cap));
+      b.addEventListener("click", () => this.ouvrirFiche(v.fiche));
+      const li = document.createElement("li");
+      li.append(b);
+      return li;
+    });
+    if (!lignes.length && etat !== "dehors") {
+      const li = document.createElement("li");
+      li.className = "etat";
+      li.textContent = `Aucune caméra relevée à ${rayon} m. Il peut y en avoir que personne n'a signalées.`;
+      lignes.push(li);
+    }
+    $("voisines").replaceChildren(...lignes);
+    this.annoncer($("annonce-cameras"));
+  }
+
+  // ——— Lieux de la carte ———
+
+  private ouvrirRepere(repere: Repere): void {
+    this.repere = repere;
+    this.montrer("repere");
+    $("repere-nom").textContent = repere.nom;
+    $("repere-genre").textContent = repere.genre === repere.nom ? "Lieu relevé dans OpenStreetMap" : repere.genre;
+    const [fort, suite] = textes.etatLieu(etatIci(this.ville, repere.point, 0), this.ville.zones.en(repere.point).length);
+    const b = document.createElement("b");
+    b.textContent = fort;
+    $("repere-etat").replaceChildren(...(fort ? [b, suite] : [suite]));
+    this.carte.marquer(repere.point);
   }
 
   // ——— Choisir un lieu ———
@@ -345,6 +537,7 @@ export class Interface {
         autre: memes ? null : rapide.trace,
       });
       this.resultatTrajet(null);
+      if (cadrer) this.annoncer($("annonce-trajet"));
       if (cadrer) this.carte.cadrer([...trajet.trace, ...rapide.trace]);
     } catch (erreur) {
       if (!(erreur instanceof ErreurTrajet)) throw erreur;
@@ -409,11 +602,32 @@ export class Interface {
 
   private ouvrirFiche(fiche: FicheCamera): void {
     const { calcul } = this;
-    this.montrer("fiche");
+    this.ouvrirDepuis("fiche");
     this.calcul = calcul;
     this.decrire(fiche);
     this.carte.cadrer([fiche.point]);
     this.communaute.surFiche(fiche);
+    if (this.seule || this.reglages.lire("isoler")) this.isoler({ id: fiche.camera.id, auto: this.seule?.auto ?? true });
+    void this.nommerRues(fiche);
+  }
+
+  /** « Elle voit : Place Grenette, Rue de la République. » */
+  private async nommerRues(fiche: FicheCamera): Promise<void> {
+    const { jeton } = this;
+    $("fiche-rues").hidden = true;
+    await this.carte.posee();
+    const rues = ruesVues(this.ville, fiche, await this.carte.rues()).slice(0, 4);
+    if (jeton !== this.jeton || !rues.length) return;
+    $("fiche-rues").textContent = `Elle voit : ${rues.join(", ")}.`;
+    $("fiche-rues").hidden = false;
+  }
+
+  /** N'afficher qu'une caméra. L'avertissement reste à l'écran : le reste filme toujours. */
+  private isoler(seule: { id: string; auto: boolean } | null): void {
+    this.seule = seule;
+    this.carte.isoler(seule?.id ?? null);
+    $("isolee").hidden = seule === null;
+    presser("fiche-isoler", seule !== null);
   }
 
   private decrire(fiche: FicheCamera): void {
@@ -438,21 +652,128 @@ export class Interface {
     );
     presser("calcul", calcul);
     this.carte.selection(fiche, calcul);
+    presser("fiche-isoler", this.seule !== null);
   }
 
   private basculerCalcul(): void {
-    if (this.fiche) {
-      this.calcul = !this.calcul;
-      presser("calcul", this.calcul);
-      this.carte.selection(this.fiche, this.calcul);
-      return;
+    this.calcul = !this.calcul;
+    presser("calcul", this.calcul);
+    this.carte.selection(this.fiche, this.calcul);
+  }
+
+  private basculer3d(): void {
+    const actif = $("vue3d").getAttribute("aria-pressed") !== "true";
+    presser("vue3d", actif);
+    this.carte.regler3d(actif);
+  }
+
+  // ——— Réglages ———
+
+  private brancherReglages(): void {
+    const champs = document.querySelectorAll<HTMLInputElement>("[data-reglage]");
+    const montrer = () => {
+      const v = this.reglages.tout();
+      for (const c of champs) c.checked = c.type === "radio" ? String(v[c.dataset.reglage as keyof Valeurs]) === c.value : v[c.dataset.reglage as keyof Valeurs] === true;
+    };
+    // Un réglage que le téléphone ne sait pas faire ne se propose pas.
+    const possibles: Partial<Record<keyof Valeurs, boolean>> = { vibrer: "vibrate" in navigator, ecran: "wakeLock" in navigator };
+    for (const c of champs) {
+      const cle = c.dataset.reglage as keyof Valeurs;
+      if (possibles[cle] === false) c.closest<HTMLElement>(".reglage")!.hidden = true;
+      c.addEventListener("change", () => {
+        if (c.closest("[data-pro]") && !this.pro.actif) {
+          montrer();
+          return this.montrer("pro");
+        }
+        const valeur = c.type === "radio" ? (typeof DEFAUTS[cle] === "number" ? Number(c.value) : c.value) : c.checked;
+        this.reglages.regler(cle, valeur as never);
+      });
     }
-    const centre = this.carte.centre();
-    const proche = [...this.ville.fiches.values()]
-      .filter((f) => f.zone)
-      .reduce((a, b) => (distance(b.point, centre) < distance(a.point, centre) ? b : a));
-    this.calcul = true;
-    this.ouvrirFiche(proche);
+    $("reglages-origine").addEventListener("click", () => this.reglages.remettre());
+    this.reglages.surChangement((cle) => {
+      montrer();
+      habillerPage(this.reglages);
+      if (HABITS.has(cle)) this.habiller();
+      if (cle === "rayon" && this.vue === "cameras") this.lister();
+      if (cle === "rayon" || cle === "viseur") this.temoin();
+      if (cle === "relief" && this.reglages.lire("relief") !== ($("vue3d").getAttribute("aria-pressed") === "true")) this.basculer3d();
+      if (cle === "ecran") void this.garderEcran();
+      if (cle === "vibrer" && this.reglages.lire("vibrer")) navigator.vibrate?.(90);
+    });
+    surTheme(this.reglages, () => this.habiller());
+    // Le système éteint la veille forcée dès qu'on quitte l'app.
+    document.addEventListener("visibilitychange", () => void this.garderEcran());
+    void this.garderEcran();
+    montrer();
+  }
+
+  private habiller(): void {
+    this.carte.habiller(aspectDe(this.reglages)).catch(() => this.panneDuFond());
+  }
+
+  private async garderEcran(): Promise<void> {
+    const vouloir = this.reglages.lire("ecran") && document.visibilityState === "visible";
+    if (!vouloir) {
+      await this.veille?.release();
+      this.veille = null;
+    } else if (!this.veille || this.veille.released) {
+      // Batterie faible : le téléphone peut refuser, l'écran s'éteindra comme d'habitude.
+      this.veille = (await navigator.wakeLock?.request("screen").catch(() => null)) ?? null;
+    }
+  }
+
+  // ——— Édition Play Store : encart et achat ———
+
+  private brancherPro(): void {
+    if (EDITION === "libre") return;
+    const relire = async () => {
+      this.pro.retenir(await this.boutique!.possede());
+      await this.dessinerPro();
+    };
+    if (this.boutique) relire().catch(() => {});
+    $("pro-acheter").addEventListener("click", async () => {
+      if (!(await this.boutique!.acheter())) return this.avertir("Achat annulé. Rien n'a été débité.");
+      this.pro.retenir(true);
+      await this.dessinerPro();
+      this.avertir("Merci ! Angle Mort Pro est à toi.");
+    });
+    $("pro-restaurer").addEventListener("click", () =>
+      relire().then(
+        () => this.avertir(this.pro.actif ? "Ton achat est retrouvé." : "Aucun achat trouvé sur ce compte Google."),
+        () => this.avertir("Google Play ne répond pas. Réessaie dans un moment."),
+      ));
+  }
+
+  private async dessinerPro(): Promise<void> {
+    $("vers-pro").hidden = EDITION === "libre";
+    if (EDITION === "libre") return;
+    const { actif } = this.pro;
+    $("vers-pro-detail").textContent = actif ? "Activé, merci !" : "Sans encart, avec deux palettes";
+    $("pro-acheter").hidden = actif || !this.boutique;
+    $("pro-restaurer").hidden = actif || !this.boutique;
+    $("pro-sous").textContent = actif ? "C'est activé sur ce téléphone. Merci !" : this.boutique ? "Pour soutenir l'app et enlever l'encart." : "L'achat se fait dans l'app Android.";
+    for (const id of ["annonce-cameras", "annonce-trajet"]) if (actif) $(id).hidden = true;
+    const prix = actif ? null : await this.boutique?.prix();
+    $("pro-acheter").textContent = prix ? `Passer Pro · ${prix}` : "Passer Pro";
+  }
+
+  /** Un encart dans une liste ou sous un trajet, jamais sur la carte. */
+  private annoncer(place: HTMLElement): void {
+    place.hidden = EDITION === "libre" || this.pro.actif;
+    if (place.hidden) return;
+    const a = annonceDuJour(ANNONCES, new Date());
+    const creer = <K extends keyof HTMLElementTagNameMap>(nom: K, texte: string, classe = "") => Object.assign(document.createElement(nom), { textContent: texte, className: classe });
+    const boutons = creer("div", "", "rangee");
+    if (a) boutons.append(Object.assign(creer("a", a.bouton, "bouton contour"), { href: a.lien, target: "_blank", rel: "noopener sponsored" }));
+    const enlever = creer("button", a ? "Enlever" : "Voir Pro", "bouton contour");
+    enlever.addEventListener("click", () => this.montrer("pro"));
+    boutons.append(enlever);
+    place.replaceChildren(
+      creer("span", a ? `Publicité · ${a.annonceur}` : "Angle Mort", "mention"),
+      creer("b", a?.titre ?? "Ni régie, ni traceur"),
+      creer("span", a?.texte ?? "L'app vit d'un achat unique. Il enlève cet encart et ouvre deux palettes de carte."),
+      boutons,
+    );
   }
 
   private encadre(id: string, titre: string, texte: string): void {

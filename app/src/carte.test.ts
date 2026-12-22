@@ -1,17 +1,42 @@
 import type { StyleSpecification } from "maplibre-gl";
-import { expect, test } from "vitest";
-import { type Encre, styleRiso } from "./carte-style";
+import { describe, expect, test } from "vitest";
+import { styleRiso } from "./carte-style";
+import { contraste, encreDe } from "./encres";
 import liberty from "./liberty.json";
 
-const encre: Encre = {
-  papier: "#f0f0f0", nuit: "#111111", bleu: "#0000ff", bleuClair: "#8888ff", rose: "#ff00ff",
-  violet: "#800080", batiment: "#dddddd", batimentTrait: "#cccccc", batiment3d: "#eeeeee",
-};
-const style = styleRiso(liberty as StyleSpecification, encre);
+const style = styleRiso(liberty as StyleSpecification, encreDe(false, "rose"));
 const ids = style.layers.map((l) => l.id);
+const peinture = (id: string) => JSON.stringify(style.layers.find((l) => l.id === id)!.paint);
 
-test("la carte ne parle que de rues et de caméras", () => {
-  expect(ids.filter((id) => /^poi_r|road_area_pattern|natural_earth/.test(id))).toEqual([]);
+const CAS = (["riso", "kraft", "plan"] as const).flatMap((p) => [[p, "jour"], [p, "nuit"]] as const);
+describe.each(CAS)("%s, de %s", (palette, moment) => {
+  const sombre = moment === "nuit";
+  const e = encreDe(sombre, "rose", palette);
+  test("on ne confond pas une rue et un bâtiment", () => {
+    expect(contraste(e.rue, e.batiment)).toBeGreaterThan(1.9);
+    expect(contraste(e.rue, e.batimentTrait)).toBeGreaterThan(3);
+    expect(contraste(e.sol, e.batiment)).toBeGreaterThan(1.5);
+    expect(contraste(e.rue, e.volumeHaut)).toBeGreaterThan(2.5);
+  });
+  test("ce qui filme ressort de la rue, dans chaque couleur au choix", () => {
+    for (const c of ["rose", "orange", "vert"] as const) expect(contraste(encreDe(sombre, c, palette).zone, e.rue), c).toBeGreaterThan(3);
+  });
+  test("les noms de rue se lisent partout", () => {
+    for (const fond of [e.rue, e.sol, e.parc, e.eau, e.axe]) expect(contraste(e.nuit, fond)).toBeGreaterThan(4.5);
+    expect(contraste(e.nuit, e.papier)).toBeGreaterThan(12);
+  });
+  test("le trajet et sa partie filmée se distinguent de la rue", () => {
+    expect(contraste(e.bleu, e.rue)).toBeGreaterThan(4.5);
+    expect(contraste(e.violet, e.rue)).toBeGreaterThan(4.5);
+  });
+});
+
+test("les places piétonnes sont peintes comme des rues", () => {
+  expect(peinture("road_area_pattern")).toBe(`{"fill-color":"${encreDe(false, "rose").rue}"}`);
+});
+
+test("les lieux d'origine laissent la place aux repères de l'app", () => {
+  expect(ids.filter((id) => /^poi_|natural_earth/.test(id))).toEqual([]);
   expect(ids).toContain("highway-name-minor");
 });
 

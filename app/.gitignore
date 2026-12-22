@@ -2,3 +2,6 @@ node_modules/
 dist/
 outils/*.log
 captures/
+dist-play/
+dist-membres/
+*.tmp.*

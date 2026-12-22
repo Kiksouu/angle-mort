@@ -1,0 +1,6 @@
+{
+  "appId": "app.anglemort.play",
+  "appName": "Angle Mort",
+  "webDir": "../app/dist-play",
+  "backgroundColor": "#17162C"
+}

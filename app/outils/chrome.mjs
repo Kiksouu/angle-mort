@@ -57,7 +57,7 @@ export const toucher = async (x, y) => {
 let dimensions = "";
 export const taille = () => dimensions;
 export const photo = async (nom) => {
-  await pause(3500);
+  await pause(1500);
   const fantomes = await js(`[...document.querySelectorAll("[hidden]")].filter((e) => e.getClientRects().length).map((e) => e.id || e.className).join(", ")`);
   if (fantomes) verifier(false, `${nom} : masqués mais visibles : ${fantomes}`);
   const { data } = await cdp("Page.captureScreenshot", { format: "png" });
@@ -73,7 +73,7 @@ export const ouvrir = async (l, h, position) => {
   if (position) await cdp("Emulation.setGeolocationOverride", { longitude: position[0], latitude: position[1], accuracy: position[2] ?? 8 });
   await cdp("Page.navigate", { url: "about:blank" });
   await cdp("Page.navigate", { url });
-  await jusque(`document.getElementById("vue-accueil")?.offsetParent != null && !document.body.classList.contains("sans-carte")`, "chargement");
+  await jusque(`!document.body.classList.contains("sans-carte") && document.getElementById("panne").hidden`, "chargement");
 };
 export function fermerChrome() {
   chrome.kill();
