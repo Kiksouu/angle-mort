@@ -3,6 +3,7 @@ import { camerasAutour, etatIci, type Etat, ruesVues } from "./alentours";
 import type { Carte, Repere } from "./carte";
 import { Communaute } from "./communaute";
 import { Feuille, type Taille } from "./feuille";
+import { CLES_CAMERAS, masquees } from "./filtres";
 import { distance } from "./geo";
 import { calculer, ErreurTrajet } from "./itineraire";
 import { ANNONCES, annonceDuJour, boutiqueNative, EDITION, Pro } from "./offre";
@@ -11,13 +12,14 @@ import { plusProcheLibre } from "./placer";
 import { type EtatPosition, Gps } from "./position";
 import { chercher } from "./recherche";
 import { DEFAUTS, type Reglages, type Valeurs } from "./reglages";
+import { FAMILLES, GLYPHES } from "./reperes";
 import * as textes from "./textes";
 import { aspectDe, habillerPage, surTheme } from "./theme";
 import { dansLaVille, type FicheCamera, type Ville } from "./ville";
 import { morceauxFilmes, zonesTraversees } from "./zones";
 
 type Vue =
-  | "accueil" | "recherche" | "attente" | "choix" | "itineraire" | "placer" | "fiche" | "repere" | "cameras" | "legende"
+  | "accueil" | "recherche" | "attente" | "choix" | "itineraire" | "placer" | "fiche" | "repere" | "cameras" | "legende" | "filtres"
   | "compte" | "reglages" | "pro" | "ajout" | "moderation";
 /** Ce qu'un lieu choisi va servir à faire. */
 type But = "depart" | "arrivee" | "placer";
@@ -36,7 +38,9 @@ const LANCEMENT_MS = 2600;
 const LISTE_MAX = 40;
 /** Écrans de menu : ils prennent toute la hauteur, avec le bandeau. Les autres laissent voir la carte. */
 const HAUTES = new Set<Vue>(["cameras", "legende", "compte", "reglages", "pro", "moderation"]);
-const HABITS = new Set<keyof Valeurs>(["theme", "palette", "encre", "zones", "transports", "commerces", "restos", "services", "culture", "densite"]);
+const HABITS = new Set<keyof Valeurs>(["theme", "palette", "encre", "zones", "transports", "commerces", "restos", "services", "culture", "densite", "noms", ...CLES_CAMERAS]);
+/** Ce que le panneau des filtres peut masquer. */
+const FILTRES = [...CLES_CAMERAS, "transports", "commerces", "restos", "services", "culture", "noms"] as const;
 
 const ICONES = { fixe: "cam-fixe", dome: "cam-dome", rotative: "cam-rotative", panoramique: "cam-panoramique", inconnu: "cam-inconnue" };
 const TITRES: Record<But, string> = { depart: "D'où pars-tu ?", arrivee: "Où vas-tu ?", placer: "Autour de quel endroit ?" };
@@ -155,6 +159,8 @@ export class Interface {
     const onglet = (id: string, vues: Vue[], ouvrir: () => void) =>
       $(id).addEventListener("click", () => (vues.includes(this.vue) ? this.quitter() : ouvrir()));
     $("nav-carte").addEventListener("click", () => this.quitter());
+    onglet("filtres", ["filtres"], () => this.montrer("filtres"));
+    $("filtres-tout").addEventListener("click", () => FILTRES.forEach((cle) => this.reglages.regler(cle, true)));
     onglet("nav-cameras", ["cameras"], () => this.montrer("cameras"));
     onglet("compte", ["compte"], () => this.communaute.ouvrirCompte());
     $("temoin").addEventListener("click", () => (this.gps.actuelle ? this.montrer("cameras") : void this.maPosition()));
@@ -163,7 +169,10 @@ export class Interface {
     $("vers-reglages").addEventListener("click", () => this.montrer("reglages"));
     $("vers-pro").addEventListener("click", () => this.montrer("pro"));
     $("cameras-position").addEventListener("click", () => void this.maPosition());
-    $("isolee-tout").addEventListener("click", () => this.isoler(null));
+    $("isolee-tout").addEventListener("click", () => {
+      if (this.seule) this.isoler(null);
+      else CLES_CAMERAS.forEach((cle) => this.reglages.regler(cle, true));
+    });
     $("fiche-isoler").addEventListener("click", () => this.isoler(this.seule ? null : { id: this.fiche!.camera.id, auto: false }));
     $("repere-aller").addEventListener("click", () => {
       this.arrivee = { nom: this.repere!.nom, point: this.repere!.point };
@@ -219,6 +228,7 @@ export class Interface {
     racine.setProperty("--feuille", `${dessous ? feuille.height : 0}px`);
     // Place restante au-dessus du panneau : la 3D s'efface d'abord, « Ma position » en dernier.
     const place = dessous ? feuille.top - $("haut").getBoundingClientRect().bottom : Infinity;
+    document.body.classList.toggle("sans-filtres", place < 200);
     document.body.classList.toggle("sans-3d", place < 140);
     document.body.classList.toggle("sans-outils", place < 74);
     // Le clavier de l'iPhone recouvre la page sans la réduire.
@@ -626,7 +636,7 @@ export class Interface {
   private isoler(seule: { id: string; auto: boolean } | null): void {
     this.seule = seule;
     this.carte.isoler(seule?.id ?? null);
-    $("isolee").hidden = seule === null;
+    this.rappeler();
     presser("fiche-isoler", seule !== null);
   }
 
@@ -653,6 +663,16 @@ export class Interface {
     presser("calcul", calcul);
     this.carte.selection(fiche, calcul);
     presser("fiche-isoler", this.seule !== null);
+  }
+
+  /** Tant que l'écran ne montre pas tout ce qui filme, il le dit. */
+  private rappeler(): void {
+    const v = this.reglages.tout();
+    $("isolee-texte").textContent = this.seule ? "Une seule caméra affichée" : "Tu ne vois pas tout ce qui filme";
+    $("isolee").hidden = !this.seule && !masquees(v);
+    const actifs = FILTRES.filter((cle) => !v[cle]).length;
+    $("filtres").classList.toggle("actif", actifs > 0);
+    $("filtres").setAttribute("aria-label", actifs ? `Filtres de la carte, ${actifs} en cours` : "Filtres de la carte");
   }
 
   private basculerCalcul(): void {
@@ -694,6 +714,7 @@ export class Interface {
       montrer();
       habillerPage(this.reglages);
       if (HABITS.has(cle)) this.habiller();
+      this.rappeler();
       if (cle === "rayon" && this.vue === "cameras") this.lister();
       if (cle === "rayon" || cle === "viseur") this.temoin();
       if (cle === "relief" && this.reglages.lire("relief") !== ($("vue3d").getAttribute("aria-pressed") === "true")) this.basculer3d();
@@ -704,7 +725,16 @@ export class Interface {
     // Le système éteint la veille forcée dès qu'on quitte l'app.
     document.addEventListener("visibilitychange", () => void this.garderEcran());
     void this.garderEcran();
+    // Les mêmes pastilles que sur la carte, pour reconnaître ce qu'on masque.
+    for (const { cle, couleur, genres } of FAMILLES) {
+      const trace = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      trace.setAttribute("d", GLYPHES[genres[0].glyphe]);
+      const svg = document.querySelector<SVGElement>(`[data-famille="${cle}"]`)!;
+      svg.style.background = couleur;
+      svg.append(trace);
+    }
     montrer();
+    this.rappeler();
   }
 
   private habiller(): void {

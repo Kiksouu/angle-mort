@@ -7,6 +7,12 @@ export interface Valeurs {
   /** Couleur de ce qui filme : le rose se confond pour certains daltoniens. */
   encre: "rose" | "orange" | "vert";
   zones: "douces" | "normales" | "fortes";
+  /** Filtres de la carte : les points des caméras, leurs zones, et deux familles de zones incertaines. */
+  points: boolean;
+  champs: boolean;
+  prudentes: boolean;
+  interieures: boolean;
+  noms: boolean;
   relief: boolean;
   transports: boolean;
   commerces: boolean;
@@ -27,6 +33,7 @@ export interface Valeurs {
 
 export const DEFAUTS: Valeurs = {
   theme: "auto", palette: "riso", encre: "rose", zones: "normales", relief: false,
+  points: true, champs: true, prudentes: true, interieures: true, noms: true,
   transports: true, commerces: true, restos: true, services: true, culture: true, densite: "tout",
   isoler: false, rayon: 100, viseur: true, vibrer: false, ecran: false, discretion: 50, gaucher: false, grand: false,
 };

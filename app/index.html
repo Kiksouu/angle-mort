@@ -30,9 +30,10 @@
 </div>
 <p class="sr" id="temoin-annonce" role="status"></p>
 
-<div class="isolee" id="isolee" hidden><span>Une seule caméra affichée</span><button id="isolee-tout">Tout afficher</button></div>
+<div class="isolee" id="isolee" hidden><span id="isolee-texte"></span><button id="isolee-tout">Tout afficher</button></div>
 
 <div class="outils" id="outils">
+  <button class="rond" id="filtres" aria-label="Filtres de la carte"><svg class="ico" aria-hidden="true"><use href="icons.svg#filtres"/></svg></button>
   <button class="rond" id="vue3d" aria-pressed="false" aria-label="Vue 3D"><svg class="ico" aria-hidden="true"><use href="icons.svg#vue-3d"/></svg></button>
   <button class="rond" id="ma-position" aria-label="Ma position"><svg class="ico" aria-hidden="true"><use href="icons.svg#localiser"/></svg></button>
   <button class="rond ajouter" id="ajouter" aria-label="Ajouter une caméra" hidden><svg class="ico" aria-hidden="true"><use href="icons.svg#ajouter"/></svg></button>
@@ -61,6 +62,30 @@
     <aside class="annonce" id="annonce-cameras" hidden></aside>
     <p class="donnees" id="donnees"></p>
     <p class="donnees" id="fond" role="status" hidden>Le fond de carte répond mal. Les caméras et les trajets marchent quand même.</p>
+  </section>
+
+  <section class="vue" id="vue-filtres" hidden>
+    <div class="entete">
+      <div><h2 tabindex="-1">Filtres</h2><p class="sous">Choisis ce que la carte montre.</p></div>
+      <button class="pastille" id="filtres-tout">Tout afficher</button>
+      <button class="rond" data-fermer aria-label="Fermer les filtres"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
+    </div>
+    <div class="groupe"><h3>Ce qui filme</h3>
+      <label class="reglage filtre"><svg viewBox="0 0 40 40" class="scene mini" aria-hidden="true"><g class="oeil"><circle cx="20" cy="20" r="11"/><circle class="iris" cx="20" cy="20" r="5"/></g></svg><span><b>Caméras</b></span><input type="checkbox" role="switch" data-reglage="points"></label>
+      <label class="reglage filtre"><svg viewBox="0 0 40 40" class="scene mini" aria-hidden="true"><path class="z plein" d="M6 20L36 6v28z"/></svg><span><b>Zones filmées</b></span><input type="checkbox" role="switch" data-reglage="champs"></label>
+      <label class="reglage filtre"><svg viewBox="0 0 40 40" class="scene mini" aria-hidden="true"><circle class="z" cx="20" cy="20" r="15"/><circle class="t grosse" cx="20" cy="20" r="15"/></svg><span><b>Zones prudentes</b><small>Quand on ne sait pas où la caméra regarde.</small></span><input type="checkbox" role="switch" data-reglage="prudentes"></label>
+      <label class="reglage filtre"><svg viewBox="0 0 40 40" class="scene mini" aria-hidden="true"><g class="oeil doute"><circle cx="20" cy="20" r="11"/><circle class="point" cx="20" cy="20" r="4"/></g></svg><span><b>Caméras peut-être à l'intérieur</b></span><input type="checkbox" role="switch" data-reglage="interieures"></label>
+      <p class="donnees">Masquer une caméra ne l'éteint pas : le témoin et les trajets les comptent toujours toutes.</p>
+    </div>
+    <div class="groupe"><h3>Repères</h3>
+      <label class="reglage filtre"><svg viewBox="0 0 24 24" class="mini repere-mini" data-famille="transports" aria-hidden="true"></svg><span><b>Bus, tram, gares</b></span><input type="checkbox" role="switch" data-reglage="transports"></label>
+      <label class="reglage filtre"><svg viewBox="0 0 24 24" class="mini repere-mini" data-famille="commerces" aria-hidden="true"></svg><span><b>Magasins</b></span><input type="checkbox" role="switch" data-reglage="commerces"></label>
+      <label class="reglage filtre"><svg viewBox="0 0 24 24" class="mini repere-mini" data-famille="restos" aria-hidden="true"></svg><span><b>Restos, cafés, bars</b></span><input type="checkbox" role="switch" data-reglage="restos"></label>
+      <label class="reglage filtre"><svg viewBox="0 0 24 24" class="mini repere-mini" data-famille="services" aria-hidden="true"></svg><span><b>Santé et services</b></span><input type="checkbox" role="switch" data-reglage="services"></label>
+      <label class="reglage filtre"><svg viewBox="0 0 24 24" class="mini repere-mini" data-famille="culture" aria-hidden="true"></svg><span><b>Lieux publics, écoles, parcs</b></span><input type="checkbox" role="switch" data-reglage="culture"></label>
+      <label class="reglage filtre"><svg viewBox="0 0 40 40" class="scene mini" aria-hidden="true"><text x="20" y="26" text-anchor="middle">Rue</text></svg><span><b>Noms des rues</b></span><input type="checkbox" role="switch" data-reglage="noms"></label>
+      <fieldset class="reglage colonne" data-choix="densite"><legend>Quantité</legend><div class="segments"><label><input type="radio" name="r-densite" value="discrets" data-reglage="densite"><span>Les grands seulement</span></label><label><input type="radio" name="r-densite" value="tout" data-reglage="densite"><span>Tout</span></label></div></fieldset>
+    </div>
   </section>
 
   <section class="vue" id="vue-legende" hidden>
@@ -103,14 +128,6 @@
       <fieldset class="reglage colonne" data-choix="zones"><legend>Force des zones</legend><div class="segments"><label><input type="radio" name="r-zones" value="douces" data-reglage="zones"><span>Douces</span></label><label><input type="radio" name="r-zones" value="normales" data-reglage="zones"><span>Normales</span></label><label><input type="radio" name="r-zones" value="fortes" data-reglage="zones"><span>Fortes</span></label></div></fieldset>
       <label class="reglage"><span><b>Texte plus grand</b></span><input type="checkbox" role="switch" data-reglage="grand"></label>
       <label class="reglage"><span><b>Boutons à gauche</b><small>Pour tenir le téléphone de la main gauche.</small></span><input type="checkbox" role="switch" data-reglage="gaucher"></label>
-    </div>
-    <div class="groupe"><h3>Repères sur la carte</h3>
-      <label class="reglage"><span><b>Bus, tram, gares</b></span><input type="checkbox" role="switch" data-reglage="transports"></label>
-      <label class="reglage"><span><b>Magasins</b></span><input type="checkbox" role="switch" data-reglage="commerces"></label>
-      <label class="reglage"><span><b>Restos, cafés, bars</b></span><input type="checkbox" role="switch" data-reglage="restos"></label>
-      <label class="reglage"><span><b>Santé et services</b></span><input type="checkbox" role="switch" data-reglage="services"></label>
-      <label class="reglage"><span><b>Lieux publics, écoles, parcs</b></span><input type="checkbox" role="switch" data-reglage="culture"></label>
-      <fieldset class="reglage colonne" data-choix="densite"><legend>Quantité</legend><div class="segments"><label><input type="radio" name="r-densite" value="discrets" data-reglage="densite"><span>Les grands seulement</span></label><label><input type="radio" name="r-densite" value="tout" data-reglage="densite"><span>Tout</span></label></div></fieldset>
     </div>
     <div class="groupe"><h3>En marchant</h3>
       <label class="reglage"><span><b>Cadre quand tu es filmé</b><small>Les coins de l'écran s'allument dans le champ d'une caméra.</small></span><input type="checkbox" role="switch" data-reglage="viseur"></label>
@@ -251,7 +268,7 @@
       <button class="rond" data-fermer aria-label="Fermer le compte"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
     </div>
     <nav class="liens" aria-label="Autres écrans">
-      <button id="vers-reglages"><svg class="ico" aria-hidden="true"><use href="icons.svg#reglages"/></svg><span><b>Réglages</b><small>Thème, repères, alertes</small></span><svg class="ico fin" aria-hidden="true"><use href="icons.svg#suivant"/></svg></button>
+      <button id="vers-reglages"><svg class="ico" aria-hidden="true"><use href="icons.svg#reglages"/></svg><span><b>Réglages</b><small>Thème, couleurs, alertes</small></span><svg class="ico fin" aria-hidden="true"><use href="icons.svg#suivant"/></svg></button>
       <button id="vers-legende"><svg class="ico" aria-hidden="true"><use href="icons.svg#legende"/></svg><span><b>Comprendre la carte</b><small>Couleurs, points et symboles</small></span><svg class="ico fin" aria-hidden="true"><use href="icons.svg#suivant"/></svg></button>
       <button id="vers-pro" hidden><svg class="ico" aria-hidden="true"><use href="icons.svg#etoile"/></svg><span><b>Angle Mort Pro</b><small id="vers-pro-detail">Sans encart sponsor</small></span><svg class="ico fin" aria-hidden="true"><use href="icons.svg#suivant"/></svg></button>
     </nav>

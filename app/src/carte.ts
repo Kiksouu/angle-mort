@@ -6,6 +6,7 @@ import type { Rue } from "./alentours";
 import { styleRiso } from "./carte-style";
 import { DENSITE, dessins } from "./dessins";
 import { type Encre, encreDe } from "./encres";
+import { type Choix, couches } from "./filtres";
 import { distance, versLonLat, versXY } from "./geo";
 import liberty from "./liberty.json";
 import { marges } from "./marges";
@@ -32,7 +33,7 @@ const OPACITES: Record<string, { normale: (force: number) => ExpressionSpecifica
 const FORCES: Record<Valeurs["zones"], number> = { douces: 0.55, normales: 1, fortes: 1.45 };
 
 /** Ce qui change l'aspect de la carte. */
-export type Aspect = Pick<Valeurs, "encre" | "palette" | "zones" | "transports" | "commerces" | "restos" | "services" | "culture" | "densite"> & { sombre: boolean };
+export type Aspect = Pick<Valeurs, "encre" | "palette" | "zones" | "transports" | "commerces" | "restos" | "services" | "culture" | "densite" | "noms"> & Choix & { sombre: boolean };
 
 export interface Repere {
   nom: string;
@@ -85,9 +86,18 @@ export class Carte {
     this.map.setPaintProperty("cameras-oeil", "icon-opacity", camera);
     this.map.setLayoutProperty("building-3d", "visibility", this.relief ? "visible" : "none");
     this.map.setFilter("lieux", filtreReperes(this.aspect, this.aspect.densite));
-    const elle: FilterSpecification | null = this.seule === null ? null : ["==", ["get", "id"], this.seule];
-    for (const couche of ["cameras", "cameras-oeil", "zones-trait", "zones-touche"]) this.map.setFilter(couche, elle);
-    for (const [couche, filtre] of ZONES) this.map.setFilter(couche, elle ? (["all", filtre, elle] as FilterSpecification) : filtre);
+    const interieures = [...this.ville.fiches.values()].filter((f) => !f.camera.exterieur_sur).map((f) => f.camera.id);
+    const { points, champs } = couches(this.aspect, this.seule, interieures);
+    const montrer = (couche: string, visible: boolean) => this.map.setLayoutProperty(couche, "visibility", visible ? "visible" : "none");
+    for (const couche of ["cameras", "cameras-oeil"]) {
+      montrer(couche, points.visible);
+      this.map.setFilter(couche, points.filtre);
+    }
+    for (const [couche, propre] of [...ZONES, ["zones-trait", null], ["zones-touche", null]] as [string, FilterSpecification | null][]) {
+      montrer(couche, champs.visible);
+      this.map.setFilter(couche, propre && champs.filtre ? (["all", propre, champs.filtre] as FilterSpecification) : (propre ?? champs.filtre));
+    }
+    for (const { id } of this.map.getStyle().layers) if (id.startsWith("highway-name")) montrer(id, this.aspect.noms);
   }
 
   /** N'affiche qu'une caméra et sa zone. null : toutes. */
@@ -111,6 +121,7 @@ export class Carte {
     this.ville = ville;
     this.map.getSource<GeoJSONSource>("zones")?.setData(ville.paquet.zones);
     this.donner("cameras", pointsCameras(ville));
+    this.remettre();
   }
 
   /** Seulement quand un doigt ou une souris bouge la carte, pas quand l'app la recadre. */

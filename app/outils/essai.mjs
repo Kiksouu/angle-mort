@@ -1,6 +1,6 @@
 // Essai de l'app construite dans un vrai Chrome, sans écran, par parties indépendantes.
 // node outils/essai.mjs <adresse de l'app> <dossier des captures> <partie>
-// Parties : telephone, ordinateur, pieges, retard, petits, refus, neuf, acces, panne, membres. À lancer en parallèle.
+// Parties : telephone, ordinateur, pieges, retard, petits, refus, neuf, filtres, acces, panne, membres. À lancer en parallèle.
 import { pause, hotes, erreurs, cdp, js, jusque, etre, fermer, visible, texte, clic, taper, toucher, taille, photo, verifier, ouvrir, url, fermerChrome } from "./chrome.mjs";
 
 const GRENETTE = [5.7277, 45.1907];
@@ -237,7 +237,6 @@ const PARTIES = {
     // Plusieurs changements d'affilée, sans attendre que la carte suive.
     await js(`for (const v of ["sombre", "clair", "sombre"]) document.querySelector('[data-reglage="theme"][value="' + v + '"]').click()`);
     await regler("palette", "plan");
-    await regler("commerces");
     await regler("rayon", "200");
     await pause(1200);
     verifier((await js(`getComputedStyle(document.body).backgroundColor`)) !== avant, "thème sombre sans recharger");
@@ -246,11 +245,48 @@ const PARTIES = {
     await ouvrir(390, 844, FILME);
     await clic("compte");
     await clic("vers-reglages");
-    const gardes = await js(`["theme", "palette", "rayon"].map((c) => document.querySelector('[data-reglage="' + c + '"]:checked').value).join() + document.querySelector('[data-reglage="commerces"]').checked`);
-    verifier(gardes === "sombre,plan,200false", `réglages gardés : ${gardes}`);
+    const gardes = await js(`["theme", "palette", "rayon"].map((c) => document.querySelector('[data-reglage="' + c + '"]:checked').value).join() + document.querySelector('[data-reglage="prudentes"]').checked`);
+    verifier(gardes === "sombre,plan,200true", `réglages gardés : ${gardes}`);
     await clic("reglages-origine");
     await pause(500);
     verifier((await js(`document.querySelector('[data-reglage="palette"]:checked').value`)) === "riso", "réglages d'origine remis");
+  },
+
+  async filtres() {
+    await ouvrir(390, 844, FILME);
+    await jusque(`document.body.dataset.bandeau === "non"`, "bandeau parti");
+    await clic("ma-position");
+    await jusque(`document.getElementById("temoin").dataset.etat === "filme"`, "filmé");
+    await clic("filtres");
+    await pause(700);
+    verifier((await carteVisible()) >= 25, "la carte reste visible derrière les filtres");
+    await photo("30-filtres");
+    await regler("prudentes");
+    verifier(await js(visible("isolee")), `rappel : ${await texte("isolee")}`);
+    verifier((await js(`document.getElementById("temoin").dataset.etat`)) === "filme", "masquer ne change pas le témoin");
+    for (const cle of ["transports", "commerces", "restos", "services", "culture", "noms", "points", "champs"]) await regler(cle);
+    await clic("nav-carte");
+    await photo("31-tout-masque");
+    verifier(/9 en cours/.test(await js(`document.getElementById("filtres").getAttribute("aria-label")`)), "le bouton dit combien de filtres sont en cours");
+    await toucher(195, 420);
+    await pause(300);
+    verifier(!(await js(visible("vue-fiche"))) && !(await js(visible("vue-repere"))), "ce qui est masqué ne se touche plus");
+    await ouvrir(390, 844, FILME);
+    verifier(await js(visible("isolee")), "filtres gardés au lancement suivant, rappel compris");
+    await jusque(`document.body.dataset.bandeau === "non"`, "bandeau parti");
+    await premiereFiche();
+    await clic("fiche-isoler");
+    await pause(500);
+    await clic("nav-carte");
+    await photo("32-isolee-malgre-filtres");
+    await clic("isolee-tout");
+    verifier(await js(visible("isolee")), "après l'isolement, le rappel des filtres revient");
+    await clic("isolee-tout");
+    verifier(!(await js(visible("isolee"))), "« Tout afficher » remet les caméras");
+    await clic("filtres");
+    await clic("filtres-tout");
+    await pause(400);
+    verifier((await js(`[...document.querySelectorAll("#vue-filtres [role=switch]")].every((c) => c.checked)`)) && (await js(`document.getElementById("filtres").getAttribute("aria-label")`)) === "Filtres de la carte", "tout est remis");
   },
 
   async acces() {
@@ -263,7 +299,7 @@ const PARTIES = {
       await clic("ma-position"); await jusque(`document.getElementById("temoin").dataset.etat !== "inconnu"`, "position"); await noter("position");
       await premiereFiche(); await clic("calcul"); await noter("fiche");
       await clic("nav-cameras"); await noter("caméras");
-      await clic("compte"); await noter("moi"); await clic("vers-reglages"); await noter("réglages"); await fermer("reglages"); await clic("vers-legende"); await noter("explication");
+      await clic("compte"); await noter("moi"); await clic("vers-reglages"); await noter("réglages"); await fermer("reglages"); await clic("nav-carte"); await clic("filtres"); await noter("filtres"); await clic("compte"); await clic("vers-legende"); await noter("explication");
       await clic("mode-itineraire"); await noter("recherche"); await taper("notre dame"); await pause(300); await js(`document.querySelector("#lieux button").click()`); await jusque(visible("trajet-resultat"), "trajet"); await noter("trajet");
       await clic("mode-placer"); await jusque(visible("vue-placer"), "placer"); await noter("me placer");
     }

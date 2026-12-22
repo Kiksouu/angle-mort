@@ -98,7 +98,7 @@ body[data-bandeau="oui"] .bar { transform: none; visibility: visible; transition
   transition: transform .15s var(--ease), box-shadow .15s var(--ease);
 }
 .rond:active, .pastille:active, .bouton:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--tirage); }
-.rond[aria-pressed="true"] { background: var(--jaune); color: var(--encre); --i0: #fff; --i3: #fff; }
+.rond[aria-pressed="true"], .rond.actif { background: var(--jaune); color: var(--encre); --i0: #fff; --i3: #fff; }
 
 /* Haut de l'écran, sur la carte */
 .haut {
@@ -152,7 +152,7 @@ body.glisse #chercher, body.glisse #aide-carte { opacity: 0; }
 #chercher, #aide-carte { transition: opacity .2s; }
 body[data-bandeau="oui"] .haut { transform: translateY(-90px); opacity: 0; visibility: hidden; }
 body[data-bandeau="oui"] .isolee { visibility: hidden; }
-body.sans-outils .outils, body.sans-3d #vue3d { display: none; }
+body.sans-outils .outils, body.sans-3d #vue3d, body.sans-filtres #filtres { display: none; }
 
 /* Menu du bas */
 .menu {
@@ -299,6 +299,16 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
 [role="switch"]:checked { background: var(--rose); border-color: var(--encre); }
 [role="switch"]:checked::before { transform: translateX(24px); background: var(--encre); }
 :root[data-theme="sombre"] [role="switch"]:checked { border-color: var(--rose); }
+
+/* Filtres */
+.filtre { justify-content: flex-start; }
+.filtre > span { flex: 1; }
+.mini { width: 40px; height: 40px; flex: none; border-radius: 10px; }
+.repere-mini { padding: 9px; }
+.repere-mini path { fill: #fff; fill-rule: evenodd; }
+.scene.mini text { fill: currentColor; font: 800 14px var(--display); }
+.entete .pastille { flex: none; padding: 0 14px; }
+#vue-filtres .groupe { margin-top: 18px; }
 
 .liens { display: grid; margin-top: 14px; }
 .liens button { display: grid; grid-template-columns: 34px 1fr 20px; align-items: center; gap: 12px; min-height: 64px; text-align: left; background: none; border: 0; border-bottom: 2px solid var(--papier-ombre); }
