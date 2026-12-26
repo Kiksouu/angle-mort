@@ -1,0 +1,16 @@
+{
+  "name": "Angle Mort",
+  "short_name": "Angle Mort",
+  "description": "Les caméras de Grenoble et Saint-Martin-d'Hères, et comment les éviter à pied.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3F2EC",
+  "theme_color": "#FF48B0",
+  "icons": [
+    { "src": "icones/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icones/512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
