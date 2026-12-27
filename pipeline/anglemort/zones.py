@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import numpy as np
 import shapely
-from shapely import LineString, Point, Polygon, STRtree
+from shapely import LineString, MultiPolygon, Point, Polygon, STRtree
 
 from .geo import vers_l93
 from .modele import Camera
@@ -109,4 +109,10 @@ def _balayer(centre: Point, caps: np.ndarray, portee_m: float, obstacles, disque
     contour = c + unites * longueurs[:, None]
     if not disque:
         contour = np.vstack([c, contour])
-    return shapely.make_valid(Polygon(contour))
+    return _surface(Polygon(contour))
+
+
+def _surface(contour: Polygon) -> Polygon | MultiPolygon:
+    """Le contour réparé. Deux rayons confondus laissent un trait sans surface, que l'app ne sait pas lire."""
+    morceaux = shapely.get_parts(shapely.make_valid(contour))
+    return shapely.union_all(morceaux[shapely.area(morceaux) > 0])

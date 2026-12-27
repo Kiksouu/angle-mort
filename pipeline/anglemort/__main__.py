@@ -5,21 +5,28 @@ import json
 import sys
 import tomllib
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
+
+import osmnx
 
 from .exposition import cameras_qui_comptent, exposition, union_zones, zones_non_couvertes
 from .modele import Camera
-from .osm import ErreurSource, cameras_depuis_overpass, telecharger_overpass
+from .osm import ErreurSource, cameras_depuis_overpass, overpass_disponible, telecharger_overpass
 from .paquet import ErreurRegression, ecrire_paquet
-from .raa import implantations_depuis_csv
+from .raa import implantations_depuis_csv, sans_deja_relevees
+from .recueils import VALIDITE_ANS, recueillir
 from .ville import aires_publiques, batiments, contour, elargir, espace_public, lieux, reseau_pieton
 from .vision import CONFIG, charger_catalogue, charger_defauts, portee_max
 from .zones import Batiments, zone_camera
 
-COMMUNES = {"38185": "GRENOBLE", "38421": "SAINT-MARTIN-D-HERES"}
+DONNEES = Path(__file__).parent.parent / "donnees"
 # Rues gardées au-delà du contour officiel, pour les trajets qui longent la limite.
 MARGE_RUES_M = 60
+
+
+def charger_villes() -> dict:
+    return tomllib.loads((CONFIG / "villes.toml").read_text(encoding="utf-8"))
 
 
 def cameras_communaute(chemin: Path) -> list[Camera]:
@@ -31,10 +38,12 @@ def appliquer_statuts(cameras: list[Camera], statuts: dict[str, str]) -> list[Ca
 
 
 def construire(args: argparse.Namespace) -> None:
-    codes = list(COMMUNES)
+    ville_config = charger_villes()[args.ville]
+    communes = ville_config["communes"]
+    codes = list(communes)
     defauts = charger_defauts(CONFIG / "defauts.toml")
     catalogue = charger_catalogue(CONFIG / "modeles.toml")
-    planchers = tomllib.loads((CONFIG / "planchers.toml").read_text(encoding="utf-8"))
+    planchers = ville_config["planchers"]
 
     # Chaque périmètre déborde du précédent d'une portée : aucune rue publiée n'échappe à une
     # caméra voisine, et aucune caméra ne voit à travers un bâtiment qu'on n'aurait pas chargé.
@@ -44,12 +53,14 @@ def construire(args: argparse.Namespace) -> None:
     cameras = cameras_depuis_overpass(telecharger_overpass(elargir(limite, MARGE_RUES_M + portee)))
     if args.communaute:
         cameras += cameras_communaute(args.communaute)
-    if args.recueils:
-        cameras += implantations_depuis_csv(args.recueils, set(COMMUNES.values()))
+    declarees = [i for f in args.recueils for i in implantations_depuis_csv(f, set(communes.values()))]
+    nouvelles = sans_deja_relevees(declarees, cameras)
+    print(f"{len(cameras)} caméras relevées, {len(nouvelles)} lieux déclarés en plus sur {len(declarees)}", flush=True)
+    cameras += nouvelles
     if args.statuts:
         cameras = appliquer_statuts(cameras, json.loads(args.statuts.read_text(encoding="utf-8")))
-    print(f"{len(cameras)} caméras", flush=True)
 
+    osmnx.settings.overpass_url = overpass_disponible()
     emprises, opaques = batiments(elargir(limite, MARGE_RUES_M + 2 * portee))
     print(f"{len(emprises)} bâtiments, dont {len(opaques)} qui coupent la vue", flush=True)
 
@@ -90,13 +101,23 @@ def main(argv: list[str] | None = None) -> int:
     commandes = parser.add_subparsers(dest="commande", required=True)
     c = commandes.add_parser("construire", help="construit une nouvelle version du paquet")
     c.add_argument("--sortie", type=Path, required=True)
-    c.add_argument("--recueils", type=Path, help="sites_geo.csv produit par raa-isere")
+    c.add_argument("--ville", choices=list(charger_villes()), default="grenoble")
+    c.add_argument("--recueils", type=Path, nargs="*", default=sorted(DONNEES.glob("*.csv")),
+                   help="CSV des lieux déclarés (par défaut ceux de pipeline/donnees)")
     c.add_argument("--statuts", type=Path, help="JSON id → statut")
     c.add_argument("--communaute", type=Path, help="JSON des caméras ajoutées par les utilisateurs")
     c.add_argument("--accepter-baisse", action="store_true", help="publie malgré une baisse de plus de 20 %%")
+    r = commandes.add_parser("recueillir", help="relit les recueils des préfectures et met à jour les lieux déclarés")
+    r.add_argument("--sortie", type=Path, default=DONNEES / "declarees.csv")
+    r.add_argument("--cache", type=Path, required=True, help="dossier où garder le texte des recueils")
     args = parser.parse_args(argv)
     try:
-        construire(args)
+        if args.commande == "recueillir":
+            depuis = date.today().replace(day=1)
+            communes = {c for v in charger_villes().values() for c in v["communes"].values()}
+            recueillir(args.sortie, args.cache, f"{depuis.replace(year=depuis.year - VALIDITE_ANS)}", communes, DONNEES / "villes.csv")
+        else:
+            construire(args)
     except (ErreurSource, ErreurRegression) as exc:
         print(f"échec : {exc}", file=sys.stderr)
         return 1

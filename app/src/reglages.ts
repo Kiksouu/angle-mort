@@ -1,6 +1,8 @@
 // Les réglages de l'utilisateur, gardés sur le téléphone seulement.
 
 export interface Valeurs {
+  /** Ses données et sa carte se chargent au lancement (villes.ts). */
+  ville: "grenoble" | "lyon" | "montelimar";
   theme: "auto" | "clair" | "sombre";
   /** Couleurs de la ville. */
   palette: "riso" | "kraft" | "plan";
@@ -34,13 +36,14 @@ export interface Valeurs {
 }
 
 export const DEFAUTS: Valeurs = {
-  theme: "auto", palette: "riso", encre: "rose", zones: "normales", relief: false,
+  ville: "grenoble", theme: "auto", palette: "riso", encre: "rose", zones: "normales", relief: false,
   points: true, champs: true, fondues: true, prudentes: true, interieures: true, noms: true,
   transports: true, commerces: true, restos: true, services: true, culture: true, densite: "tout",
   isoler: false, rayon: 100, viseur: true, vibrer: false, ecran: false, discretion: 50, gaucher: false, grand: false,
 };
 
 const CHOIX: Partial<Record<keyof Valeurs, readonly unknown[]>> = {
+  ville: ["grenoble", "lyon", "montelimar"],
   theme: ["auto", "clair", "sombre"],
   palette: ["riso", "kraft", "plan"],
   encre: ["rose", "orange", "vert"],
@@ -90,8 +93,9 @@ export class Reglages {
     for (const prevenir of this.ecouteurs) prevenir(cle);
   }
 
+  /** Sauf la ville : on remet l'app à neuf, on ne déménage pas. */
   remettre(): void {
-    for (const cle of CLES) this.regler(cle, DEFAUTS[cle] as never);
+    for (const cle of CLES) if (cle !== "ville") this.regler(cle, DEFAUTS[cle] as never);
   }
 
   surChangement(prevenir: (cle: keyof Valeurs) => void): void {

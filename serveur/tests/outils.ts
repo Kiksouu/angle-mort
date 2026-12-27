@@ -6,8 +6,11 @@ const { API_URL, ANON_KEY, PUBLISHABLE_KEY } = JSON.parse(
   execFileSync("npx supabase status -o json", { shell: true, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }),
 );
 
-export const sql = (requete: string): string =>
-  execFileSync("docker", ["exec", "-i", "supabase_db_angle-mort", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1"], { input: requete, encoding: "utf8" }).trim();
+const psql = (role: string) => (requete: string): string =>
+  execFileSync("docker", ["exec", "-i", "supabase_db_angle-mort", "psql", "-U", role, "-d", "postgres", "-tA", "-v", "ON_ERROR_STOP=1"], { input: requete, encoding: "utf8" }).trim();
+export const sql = psql("postgres");
+// Le propriétaire des extensions, seul à pouvoir remplacer une de leurs fonctions.
+export const sqlAdmin = psql("supabase_admin");
 
 export const client = (): SupabaseClient =>
   createClient(API_URL, PUBLISHABLE_KEY ?? ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -35,7 +38,7 @@ export function vider(): void {
   sql(`delete from auth.users; truncate prive.invitations, prive.cameras, prive.cameras_osm, prive.etats, prive.votes,
     prive.propositions, prive.confirmations, prive.aimes, prive.commentaires, prive.signalements, prive.photos, prive.journal cascade;
     set session_replication_role = replica; delete from storage.objects;`);
-  sql(`select prive.charger_osm('{"features":[
+  sql(`select prive.charger_osm('grenoble', '{"features":[
     {"geometry":{"coordinates":[5.7275,45.1905]},"properties":{"id":"osm-node-1"}},
     {"geometry":{"coordinates":[5.7300,45.1905]},"properties":{"id":"osm-node-2"}}]}'::jsonb)`);
 }

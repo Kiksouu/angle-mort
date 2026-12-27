@@ -27,6 +27,7 @@ test("lit la version annoncée par dernier.json", async () => {
 test.each<[string, typeof fetch, string]>([
   ["réseau coupé", () => Promise.reject(new TypeError("coupé")), "reseau"],
   ["fichier absent", servir(petitPaquet(), "v1/zones.geojson"), "reseau"],
+  ["ville pas encore publiée", servir(petitPaquet(), "dernier.json"), "absent"],
   ["page HTML à la place du JSON", async () => new Response("<html>"), "reseau"],
   ["format inconnu", servir(petitPaquet({ format: 99 })), "format"],
   ["aucune caméra", servir(petitPaquet({ cameras: [] })), "incomplet"],

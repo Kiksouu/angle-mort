@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Contributions, fusionner } from "./contributions";
+import { type Contributions, deLaVille, fusionner } from "./contributions";
 import { distance } from "./geo";
 import { calculer } from "./itineraire";
 import type { LonLat } from "./paquet";
@@ -34,6 +34,12 @@ test("une caméra ajoutée filme aussitôt, et le trajet le sait", () => {
   expect(v.zones.en(a(50, 50))).toEqual(["com-1"]);
   expect(v.fiches.get("com-1")).toMatchObject({ camera: { source: "communaute", support: "mur" }, zone: { confiance: "prudente", portee_m: 40 } });
   expect(calculer(v, a(0, 0), a(100, 0), 1).filmeM).toBeGreaterThan(50);
+});
+
+test("les ajouts des autres villes n'entrent pas dans la carte", () => {
+  const ici = ajout(50, 62);
+  const lyon = { ...ici, id: "com-2", lon: 4.835, lat: 45.76 };
+  expect(deLaVille({ ...RIEN, ajouts: [ici, lyon] }, ville({})).ajouts).toEqual([ici]);
 });
 
 test("le paquet public n'est jamais modifié", () => {

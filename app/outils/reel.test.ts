@@ -1,6 +1,7 @@
 // Épreuve sur un vrai paquet : PAQUET=chemin/vers/version npx vitest run --config outils/vitest.config.ts
+// Pour une autre ville que Grenoble, ajouter VILLE=lyon ou VILLE=montelimar.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { distance, versLonLat, versXY } from "../src/geo";
 import { calculer, ErreurTrajet } from "../src/itineraire";
 import type { LonLat, Paquet } from "../src/paquet";
@@ -8,6 +9,9 @@ import { plusProcheLibre } from "../src/placer";
 import { dansLaVille, preparer } from "../src/ville";
 import { lireBatiments, zoneDe } from "../src/vision";
 import { IndexZones, morceauxFilmes } from "../src/zones";
+
+// Avant les imports : l'échelle de la carte suit la ville réglée.
+vi.hoisted(() => vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ ville: process.env.VILLE }) }));
 
 const lire = (f: string) => JSON.parse(readFileSync(`${process.env.PAQUET}/${f}`, "utf8"));
 const paquet = {
@@ -49,7 +53,7 @@ test("200 trajets : jamais plus filmés en allant vers discret, tracés fidèles
   }
   noter("trajet le plus lent (ms)", Math.round(lent), "| filmé évité en moyenne", Math.round(gagne / 2), "%");
   const [vh, campus]: LonLat[] = [[5.7247, 45.1885], [5.768, 45.1925]];
-  for (const d of [0, 0.5, 1]) {
+  if (dansLaVille(ville, vh)) for (const d of [0, 0.5, 1]) {
     const t = calculer(ville, vh, campus, d);
     noter("Victor-Hugo → campus", d, Math.round(t.longueurM), "m,", Math.round(t.filmeM), "m filmés,", t.minutes, "min");
   }
@@ -61,7 +65,8 @@ test("« Hors champ » depuis 200 caméras : toujours un point vraiment libre", 
   let sans = 0;
   let dehors = 0;
   let hors = 0;
-  const cameras = paquet.cameras.features.filter((_, i) => i % 6 === 0);
+  // Un lieu déclaré n'a pas de zone : on y est déjà hors champ.
+  const cameras = paquet.cameras.features.filter((f) => f.properties.source !== "raa").filter((_, i) => i % 6 === 0);
   for (const { geometry } of cameras) {
     const debut = performance.now();
     const r = plusProcheLibre(ville, geometry.coordinates as LonLat);
@@ -74,6 +79,8 @@ test("« Hors champ » depuis 200 caméras : toujours un point vraiment libre", 
       const t = calculer(ville, geometry.coordinates as LonLat, r.point, 1);
       expect(distance(t.trace.at(-1)!, r.point)).toBeLessThan(1);
     } catch (e) {
+      // À moins de 3 m du bord de la zone, l'app répond « Tu y es déjà ».
+      if (e instanceof ErreurTrajet && e.raison === "identiques" && r.distanceM < 3) continue;
       // Un point libre sans rue à moins de 150 m : rare, et l'app le dit.
       if (!(e instanceof ErreurTrajet) || e.raison === "identiques") throw e;
       hors++;

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { client, inscrire, membre, rpc, sql, vider } from "./outils";
+import { client, inscrire, membre, rpc, sql, sqlAdmin, vider } from "./outils";
 
 const ICI = { p_lon: 5.7275, p_lat: 45.1905, p_precision: 10 };
 const LOIN = { p_lon: 5.7300, p_lat: 45.1905, p_precision: 10 };
@@ -231,12 +231,20 @@ describe("ajouts et corrections", () => {
   });
 
   test("ajouts invalides refusés", async () => {
-    expect((await ajouter(ana, { p_lon: 4.83, p_lat: 45.76 })).resultat).toBe("hors_ville");
+    for (const [p_lon, p_lat] of [[2.35, 48.86], [4.89, 44.93], [4.75, 45.15], [5.73, 45.76]]) {
+      expect((await ajouter(ana, { p_lon, p_lat })).resultat, `${p_lon} ${p_lat}`).toBe("hors_ville");
+    }
     expect((await ajouter(ana, { p_type: "drone" })).resultat).toBe("invalide");
     expect((await ajouter(ana, { p_direction: 400 })).resultat).toBe("invalide");
     expect((await ajouter(ana, { p_support: "x".repeat(200) })).resultat).toBe("invalide");
     await ajouter(ana);
     expect((await ajouter(bob)).resultat).toBe("doublon");
+  });
+
+  test("on ajoute aussi à Lyon, Villeurbanne et Montélimar", async () => {
+    for (const [p_lon, p_lat] of [[4.8357, 45.7640], [4.8800, 45.7719], [4.7509, 44.5569]]) {
+      expect((await ajouter(ana, { p_lon, p_lat })).resultat, `${p_lon} ${p_lat}`).toBe("ok");
+    }
   });
 
   test("on ne vote pas pour sa propre caméra", async () => {
@@ -452,7 +460,48 @@ describe("administration", () => {
   });
 
   test("un import OSM presque vide est ignoré", () => {
-    expect(() => sql(`select prive.charger_osm('{"features":[]}'::jsonb)`)).toThrow();
+    expect(() => sql(`select prive.charger_osm('grenoble', '{"features":[]}'::jsonb)`)).toThrow();
     expect(sql("select count(*) from prive.cameras_osm where presente")).toBe("2");
+  });
+});
+
+describe("import des villes", () => {
+  const BASE = "https://kiksouu.github.io/angle-mort/paquet/";
+  const ville = (dossier: string, ...ids: string[]): Record<string, string> => ({
+    [`${dossier}dernier.json`]: JSON.stringify({ version: "20261227-0825" }),
+    [`${dossier}20261227-0825/cameras.geojson`]: JSON.stringify({ features: ids.map((id) => ({ geometry: { coordinates: [4.8, 45.7] }, properties: { id } })) }),
+  });
+  const GRENOBLE = ville("", "osm-node-1", "osm-node-3");
+  const LYON = ville("lyon/", "osm-node-10", "osm-node-11");
+  const MONTELIMAR = ville("montelimar/", "osm-node-20");
+
+  // Un faux site à chaque import, le temps d'une transaction annulée : rien ne sort sur le réseau.
+  const presentes = (...sites: Record<string, string>[]) =>
+    sqlAdmin(`begin;
+      create temp table pages (site int, url text, contenu text);
+      ${sites.flatMap((s, i) => Object.entries(s).map(([u, c]) => `insert into pages values (${i}, '${BASE}${u}', '${c}');`)).join("\n")}
+      create or replace function extensions.http_get(uri varchar) returns extensions.http_response language sql as $$
+        select row(200, 'text/html', null, coalesce((select contenu from pg_temp.pages where url = uri and site = current_setting('essai.site')::int), '<h1>404</h1>'))::extensions.http_response $$;
+      ${sites.map((_, i) => `set local essai.site = ${i}; do $$ begin perform prive.importer_osm(); end $$;`).join("\n")}
+      select string_agg(id, ' ' order by ville, id) from prive.cameras_osm where presente;
+      rollback;`).split("\n").filter((l) => l.startsWith("osm-"))[0];
+
+  test("les trois paquets sont lus, et une caméra disparue de sa ville n'est plus présente", () => {
+    expect(presentes({ ...GRENOBLE, ...LYON, ...MONTELIMAR })).toBe("osm-node-1 osm-node-3 osm-node-10 osm-node-11 osm-node-20");
+  });
+
+  test("une ville absente n'empêche pas les autres et garde ses caméras", () => {
+    expect(presentes({ ...LYON, ...MONTELIMAR })).toBe("osm-node-1 osm-node-2 osm-node-10 osm-node-11 osm-node-20");
+    expect(presentes({ ...GRENOBLE, ...LYON, ...MONTELIMAR }, GRENOBLE)).toBe("osm-node-1 osm-node-3 osm-node-10 osm-node-11 osm-node-20");
+  });
+
+  test("une ville amputée est ignorée, les autres se mettent à jour", () => {
+    expect(presentes({ ...GRENOBLE, ...LYON }, { ...ville("", "osm-node-1", "osm-node-4"), ...ville("lyon/", "osm-node-10") }))
+      .toBe("osm-node-1 osm-node-4 osm-node-10 osm-node-11");
+  });
+
+  test("si aucune ville n'est lue, l'import échoue et rien ne change", () => {
+    expect(() => presentes({})).toThrow("aucune ville lue");
+    expect(sql("select string_agg(id, ' ' order by id) from prive.cameras_osm where presente")).toBe("osm-node-1 osm-node-2");
   });
 });
