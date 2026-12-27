@@ -2,6 +2,7 @@
 
 import csv
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 
 import shapely
@@ -49,11 +50,12 @@ def _cle(ligne: dict) -> str:
 
 
 def sans_deja_relevees(implantations: list[Camera], relevees: list[Camera]) -> list[Camera]:
-    """Écarte un lieu déclaré dès qu'on y a déjà relevé autant de caméras : il serait compté deux fois."""
+    """Écarte un lieu déclaré dès qu'on y a déjà relevé autant de caméras, et note sinon combien : rien n'est compté deux fois."""
     if not relevees:
         return implantations
     index = shapely.STRtree([shapely.Point(vers_l93(c.lon, c.lat)) for c in relevees])
-    return [
-        i for i in implantations
-        if len(index.query(shapely.Point(vers_l93(i.lon, i.lat)), "dwithin", RAYON_DEJA_RELEVEE_M)) < (i.nombre or 1)
+    notees = [
+        replace(i, deja_relevees=len(index.query(shapely.Point(vers_l93(i.lon, i.lat)), "dwithin", RAYON_DEJA_RELEVEE_M)))
+        for i in implantations
     ]
+    return [i for i in notees if i.deja_relevees < (i.nombre or 1)]

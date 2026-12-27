@@ -7,8 +7,10 @@ planchers = { cameras = 800, zones = 800, troncons = 25000, batiments = 18000 }
 
 [lyon]
 communes = { 69123 = "LYON", 69266 = "VILLEURBANNE" }
-planchers = { cameras = 1, zones = 1, troncons = 1, batiments = 1 }
+# Relevé du 2026-12-27 : 3080 caméras, 68 887 tronçons, 71 867 bâtiments.
+planchers = { cameras = 2000, zones = 2000, troncons = 48000, batiments = 50000 }
 
 [montelimar]
 communes = { 26198 = "MONTELIMAR" }
-planchers = { cameras = 1, zones = 1, troncons = 1, batiments = 1 }
+# Relevé du 2026-12-27 : 175 caméras, 10 373 tronçons, 23 708 bâtiments.
+planchers = { cameras = 100, zones = 80, troncons = 7000, batiments = 16000 }

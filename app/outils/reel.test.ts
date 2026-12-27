@@ -65,7 +65,8 @@ test("« Hors champ » depuis 200 caméras : toujours un point vraiment libre", 
   let sans = 0;
   let dehors = 0;
   let hors = 0;
-  const cameras = paquet.cameras.features.filter((_, i) => i % 6 === 0);
+  // Un lieu déclaré n'a pas de zone : on y est déjà hors champ.
+  const cameras = paquet.cameras.features.filter((f) => f.properties.source !== "raa").filter((_, i) => i % 6 === 0);
   for (const { geometry } of cameras) {
     const debut = performance.now();
     const r = plusProcheLibre(ville, geometry.coordinates as LonLat);
@@ -78,6 +79,8 @@ test("« Hors champ » depuis 200 caméras : toujours un point vraiment libre", 
       const t = calculer(ville, geometry.coordinates as LonLat, r.point, 1);
       expect(distance(t.trace.at(-1)!, r.point)).toBeLessThan(1);
     } catch (e) {
+      // À moins de 3 m du bord de la zone, l'app répond « Tu y es déjà ».
+      if (e instanceof ErreurTrajet && e.raison === "identiques" && r.distanceM < 3) continue;
       // Un point libre sans rue à moins de 150 m : rare, et l'app le dit.
       if (!(e instanceof ErreurTrajet) || e.raison === "identiques") throw e;
       hors++;

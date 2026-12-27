@@ -28,3 +28,5 @@ class Camera:
     # Pour une implantation déclarée : son adresse, et combien de caméras y sont autorisées dehors (None : non précisé).
     adresse: str | None = None
     nombre: int | None = 1
+    # Parmi elles, celles qui sont sans doute déjà sur la carte : le compteur ne les reprend pas.
+    deja_relevees: int = 0

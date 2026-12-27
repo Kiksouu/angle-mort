@@ -32,5 +32,5 @@ def test_lieu_deja_releve_ecarte_sauf_s_il_y_a_plus_de_cameras():
     relevees = [Camera(id=f"o{i}", source="osm", lon=4.83, lat=45.7601 + i / 1e5) for i in range(2)]
     loin = Camera(id="loin", source="osm", lon=4.84, lat=45.76)
     lieux = [lieu(1), lieu(2), lieu(3), lieu(None)]
-    assert [i.id for i in sans_deja_relevees(lieux, [*relevees, loin])] == ["r3"]
+    assert [(i.id, i.deja_relevees) for i in sans_deja_relevees(lieux, [*relevees, loin])] == [("r3", 2)]
     assert sans_deja_relevees(lieux, []) == lieux

@@ -22,6 +22,8 @@ export interface Camera {
   adresse?: string | null;
   /** Caméras autorisées dehors à cette adresse, null si ce n'est pas précisé. */
   nombre?: number | null;
+  /** Parmi elles, celles sans doute déjà sur la carte. */
+  deja_relevees?: number;
 }
 
 /** Peut-être enlevée depuis. Un membre qui l'a vue lève le doute. */
