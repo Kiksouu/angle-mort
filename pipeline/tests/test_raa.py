@@ -28,13 +28,15 @@ def test_deux_boutiques_a_la_meme_adresse_font_un_point(tmp_path):
 def test_camera_reperee(tmp_path):
     chemin = tmp_path / "reperees.csv"
     chemin.write_text(
-        "id,commune_key,site,adresse,nombre,lat,lon,date,url\n"
-        "place-x,LYON,,Place X,,45.76,4.83,2026-06,https://exemple.fr\n"
-        "place-y,PARIS,,Place Y,2,48.85,2.35,2026-06,https://exemple.fr\n",
+        "id,commune_key,site,adresse,nombre,type,lat,lon,date,url\n"
+        "place-x,LYON,,Place X,,,45.76,4.83,2026-06,https://exemple.fr\n"
+        "photo,LYON,,,1,dome,45.77,4.83,2018-04-02,https://exemple.fr\n"
+        "place-y,PARIS,,Place Y,2,,48.85,2.35,2026-06,https://exemple.fr\n",
         encoding="utf-8",
     )
-    [camera] = reperees_depuis_csv(chemin, {"LYON"})
-    assert (camera.id, camera.source, camera.nombre, camera.confiance_position) == ("reperee-place-x", "reperee", None, "site")
+    lieu, photo = reperees_depuis_csv(chemin, {"LYON"})
+    assert (lieu.id, lieu.source, lieu.nombre, lieu.confiance_position, lieu.presence_sure) == ("reperee-place-x", "reperee", None, "site", True)
+    assert (photo.type, photo.nombre, photo.confiance_position, photo.presence_sure) == ("dome", 1, "point", False)
 
 
 def test_lieu_deja_releve_ecarte_sauf_s_il_y_a_plus_de_cameras():

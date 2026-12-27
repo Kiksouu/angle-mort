@@ -35,7 +35,10 @@ autorisé des caméras dehors, et quelques autres :
 - `declarees.csv` : arrêtés de moins de cinq ans, lus par `recueillir` ;
 - `villes.csv` : réseaux municipaux et lieux placés à la main, d'après les arrêtés et les magazines
   municipaux. À relire à la main, rien ne l'expire ;
-- `reperees.csv` : caméras vues sur une photo de rue ou citées par la presse ou une mairie. Même règle.
+- `reperees.csv` : caméras vues sur une photo de rue (Mapillary, Panoramax) ou citées par la presse ou une
+  mairie. Même règle. Avec un `type`, la caméra est un point relevé, avec sa zone ; sans, un lieu approximatif.
+  Mapillary confond souvent caméra et projecteur : n'ajouter que ce qui a été vérifié sur la photo, à plus de
+  25 m d'une caméra connue.
 
 ```
 python -m anglemort recueillir --cache cache/recueils

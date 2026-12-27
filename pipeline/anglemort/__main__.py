@@ -53,12 +53,13 @@ def construire(args: argparse.Namespace) -> None:
     cameras = cameras_depuis_overpass(telecharger_overpass(elargir(limite, MARGE_RUES_M + portee)))
     if args.communaute:
         cameras += cameras_communaute(args.communaute)
+    reperees = reperees_depuis_csv(args.reperees, set(communes.values()))
+    cameras += [c for c in reperees if c.confiance_position == "point"]
     declarees = [i for f in args.recueils for i in implantations_depuis_csv(f, set(communes.values()))]
     nouvelles = sans_deja_relevees(declarees, cameras)
     print(f"{len(cameras)} caméras relevées, {len(nouvelles)} lieux déclarés en plus sur {len(declarees)}", flush=True)
     cameras += nouvelles
-    reperees = reperees_depuis_csv(args.reperees, set(communes.values()))
-    cameras += sans_deja_relevees(reperees, cameras)
+    cameras += sans_deja_relevees([c for c in reperees if c.confiance_position == "site"], cameras)
     if args.statuts:
         cameras = appliquer_statuts(cameras, json.loads(args.statuts.read_text(encoding="utf-8")))
 
