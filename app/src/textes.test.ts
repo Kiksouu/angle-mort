@@ -36,7 +36,7 @@ test("hors champ", () => {
   const doute = t.horsChamp({ ...r, distanceM: 0, incertain: true });
   expect(doute.titre).toBe("Une zone filmée est toute proche");
   expect(doute.sous).toMatch(/vérifie sur la carte/i);
-  expect(t.horsChamp({ ...r, declaree: true }).detail).toMatch(/^Une caméra déclarée en préfecture/);
+  expect(t.horsChamp({ ...r, declaree: true }).detail).toMatch(/^Une caméra signalée/);
 });
 
 test("comparaison des trajets", () => {
@@ -98,6 +98,8 @@ test("une adresse déclarée dit combien de caméras y sont autorisées", () => 
   expect(t.origine(site({ nombre: 3 }), null, false).texte).toMatch(/des caméras.*Aucune zone/);
   expect(t.details(site({ adresse: "2 rue Vicat", operateur: "Tabac Vicat", nombre: null })))
     .toEqual([["Adresse", "2 rue Vicat"], ["Lieu", "Tabac Vicat"], ["Nombre", "non précisé"]]);
+  expect(t.typeCamera(site({ source: "reperee", nombre: 4 }))).toBe("4 caméras repérées");
+  expect(t.source(site({ source: "reperee" }))).toBe("Vue sur une photo ou citée par la presse");
 });
 
 test("l'adresse ne s'affiche que si on la connaît", () => {

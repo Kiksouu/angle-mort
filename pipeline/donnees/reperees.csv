@@ -1,0 +1,6 @@
+id,commune_key,site,adresse,nombre,lat,lon,date,url
+grenoble-aubert-dubayet,GRENOBLE,Porche,Vers le 3 rue Aubert Dubayet,1,45.186231,5.723704,2025-04-05,https://api.panoramax.xyz/?focus=pic&pic=a47b48cd-40b3-45e4-9d12-91268b4dc340
+lyon-bir-hakeim,LYON,Caméra mobile de la ville,Place Bir-Hakeim,1,45.752642,4.855274,2026-06,https://tribunedelyon.fr/societe/bir-hakeim-riverains-mise-demeure-doucet/
+villeurbanne-jacques-prevert,VILLEURBANNE,Ville de Villeurbanne,Square Jacques Prévert,,45.763527,4.877094,2018-03-16,https://tribunedelyon.fr/urbanisme-immobilier/villeurbanne-30-cameras-de-videoprotection-dici-juin/
+villeurbanne-etienne-gagnaire,VILLEURBANNE,Parking du centre nautique Étienne-Gagnaire,,4,45.766798,4.909676,2014-04-15,https://www.rue89lyon.fr/2014/04/15/villeurbanne-installe-cameras-sans-convertir-videosurveillance/
+montelimar-ravaly,MONTELIMAR,Feux du giratoire de Ravaly,Boulevard du Président René Coty,,44.534595,4.758838,2026-09,https://www.montelimar.fr/wp-content/uploads/2026/09/mag-ville-2026-rentree-web-1.pdf

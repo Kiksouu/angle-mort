@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-Source = Literal["osm", "communaute", "raa"]
+Source = Literal["osm", "communaute", "raa", "reperee"]
 TypeCamera = Literal["fixe", "dome", "rotative", "panoramique", "inconnu"]
 Statut = Literal["a_confirmer", "verifiee", "masquee", "retiree"]
 ConfiancePosition = Literal["point", "site"]
@@ -25,7 +25,7 @@ class Camera:
     exterieur_sur: bool = True
     # Faux : relevée il y a longtemps, et OpenStreetMap demande de vérifier qu'elle est toujours là.
     presence_sure: bool = True
-    # Pour une implantation déclarée : son adresse, et combien de caméras y sont autorisées dehors (None : non précisé).
+    # Pour un lieu approximatif, déclaré ou repéré : son adresse, et combien de caméras y sont dehors (None : non précisé).
     adresse: str | None = None
     nombre: int | None = 1
     # Parmi elles, celles qui sont sans doute déjà sur la carte : le compteur ne les reprend pas.

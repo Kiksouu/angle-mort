@@ -1,4 +1,5 @@
 from dataclasses import replace
+from datetime import date
 
 import pytest
 
@@ -20,6 +21,14 @@ RHONE = """
        Article 2 : Cette autorisation est délivrée pour une durée de cinq ans renouvelable.
 69_Préf_Préfecture du Rhône - 69-2025-09-30-00037 - AP du 30 septembre 2025 portant autorisation exploitation système
 vidéoprotection - LPA SPLM - Lyon 3 - 20250132                                                                    50
+"""
+RHONE_2024 = """
+       VU la demande présentée par M. Un TEL représentant la CAISSE TEST dont le siège est situé 116 cours Lafayette
+       69003 LYON en vue d’obtenir l’autorisation de fonctionnement d’un système de videoprotection{ailleurs} ;
+       Article 1er : Le fonctionnement du système de vidéoprotection qui fait l’objet de la demande présentée par M. Un TEL est
+       autorisé pour 07 caméra(s) intérieure(s) et 02 caméra(s) extérieure(s){liste} sous réserve des obligations suivantes :
+       Article 2 : Cette autorisation est délivrée pour une durée de cinq ans renouvelable. Dossier 98-218
+69_Préf_Préfecture du Rhône - 69-2024-07-08-00006 - 98-218 CAISSE TEST lyon.odt                                  107
 """
 DROME = """
      Article 1 : Madame Une TELLE est autorisée, dans les conditions fixées au présent arrêté et ce, {duree}, à procéder
@@ -66,10 +75,41 @@ def test_arrete_de_l_isere():
     assert "TELLE" not in str(d)
 
 
+def test_guillemet_colle_a_l_adresse():
+    d = lire(ISERE.format(dehors="7 caméras extérieures").replace("» situé", "»situé"))
+    assert (d.site, d.adresse) == ("PATINOIRE", "4 avenue d'Innsbruck")
+
+
+def test_le_numero_en_tete_l_emporte_sur_celui_du_titre():
+    texte = "Dossier 20080233\n" + ISERE.format(dehors="7 caméras extérieures")
+    assert lire(texte).dossier == "20080233"
+
+
+@pytest.mark.parametrize("site, garde", [("SOLIDARITÉ FEMMES TEST", 0), ("SOS Femmes", 0), ("FEMMES ET MODE", 1)])
+def test_l_adresse_d_un_refuge_n_est_pas_gardee(site, garde):
+    texte = ISERE.format(dehors="7 caméras extérieures").replace("PATINOIRE", site)
+    assert len(lire_recueil(texte, "https://exemple.invalid/r.pdf")) == garde
+
+
 def test_arrete_du_rhone():
     d = lire(RHONE)
     assert (d.dossier, d.site, d.adresse, d.commune) == ("20250132", "LPA SPLM", "45 boulevard Vivier Merle", "69003 Lyon")
     assert (d.exterieures, d.voie_publique) == (2, 0)
+
+
+@pytest.mark.parametrize("ailleurs, adresse, commune", [
+    ("", "116 cours Lafayette", "69003 LYON"),
+    (" pour l’établissement situé 1 rue du Test 69100 VILLEURBANNE", "1 rue du Test", "69100 VILLEURBANNE"),
+])
+def test_arrete_du_rhone_avant_2025(ailleurs, adresse, commune):
+    d = lire(RHONE_2024.format(ailleurs=ailleurs, liste=""))
+    assert (d.dossier, d.site, d.adresse, d.commune, d.exterieures) == ("98218", "CAISSE TEST", adresse, commune, 2)
+    assert "TEL" not in str(d)
+
+
+@pytest.mark.parametrize("ailleurs, liste", [(" pour les BUS et TROLLEY BUS", ""), ("", " listées dans l’annexe 1")])
+def test_des_cameras_ailleurs_que_chez_le_demandeur(ailleurs, liste):
+    assert lire(RHONE_2024.format(ailleurs=ailleurs, liste=liste)) is None
 
 
 @pytest.mark.parametrize("adresse", ["7 avenue du Test – 26200 MONTELIMAR", "7 avenue du Test à MONTELIMAR (26200)"])
@@ -152,3 +192,31 @@ def test_une_avenue_sans_numero_n_est_pas_placee(monkeypatch, type_, nom, garde)
     assert (place is not None) == garde
     if garde:
         assert (place.commune_key, place.lon, place.lat) == ("LYON", 4.85, 45.76)
+
+
+RAA = "https://www.rhone.gouv.fr/Publications/RAA"
+SITE = {
+    RAA: """<a href="/Publications/RAA/Archives">Archives</a> <a href="/Publications/RAA/Recueils-de-2020">2020</a>
+        <a href="/Publications/RAA/Recueils-de-2021" target="_self">2021</a> <a href="/Publications/Autre">Autre</a>""",
+    f"{RAA}/Archives": """<select><option value=Publications/RAA/Archives/Recueil-special-n-3-du-6-janvier-2022 title="n°3">n°3</option>
+        <option value=Publications/RAA/Archives/Recueil-n-9-du-2-fevrier-2021 title="n°9">n°9</option></select>""",
+    f"{RAA}/Archives/Recueil-special-n-3-du-6-janvier-2022":
+        '<a class="fr-link" href="/contenu/telechargement/62131/411281/file/recueil-38-2022-003.pdf" target="_blank">Télécharger</a>',
+    f"{RAA}/Recueils-de-2021": """<a href="/Publications/RAA/Recueils-de-2021/(offset)/10">2</a>
+        <a href="/Publications/RAA/Recueils-de-2021/Recueils-d-aout">Août</a>""",
+    f"{RAA}/Recueils-de-2021/(offset)/10": '<a href="/Publications/RAA/Recueils-de-2021/Recueils-de-decembre">Décembre</a>',
+    f"{RAA}/Recueils-de-2021/Recueils-de-decembre": '<a href="/contenu/telechargement/49/27/file/RAA_69-2021-190.pdf">Télécharger</a>',
+}
+
+
+def test_recueils_du_site_d_une_prefecture(monkeypatch):
+    monkeypatch.setattr(recueils, "_page", SITE.__getitem__)
+    assert sorted(recueils.recueils_du_site(RAA, "2021-12-01"), key=lambda r: r["id"]) == [
+        {"id": "49-27", "url": "https://www.rhone.gouv.fr/contenu/telechargement/49/27/file/RAA_69-2021-190.pdf"},
+        {"id": "62131-411281", "url": "https://www.rhone.gouv.fr/contenu/telechargement/62131/411281/file/recueil-38-2022-003.pdf"},
+    ]
+
+
+@pytest.mark.parametrize("jour, valable", [("2021-12-26", False), ("2021-12-27", True)])
+def test_une_autorisation_vaut_cinq_ans(jour, valable):
+    assert replace(lire(RHONE), date=jour).valable(date(2026, 12, 27)) == valable
