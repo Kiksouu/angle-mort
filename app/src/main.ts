@@ -6,6 +6,7 @@ import { PAQUET_ILLISIBLE } from "./textes";
 import { Reglages } from "./reglages";
 import { aspectDe, habillerPage, surTheme } from "./theme";
 import { preparer } from "./ville";
+import { VILLE, VILLES } from "./villes";
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -13,11 +14,18 @@ const reglages = new Reglages();
 habillerPage(reglages);
 surTheme(reglages, () => habillerPage(reglages));
 
+$("carte").setAttribute("aria-label", `Carte des caméras de ${VILLE.nom}`);
+$("legende-ville").textContent = VILLE.nom;
+$("retour-grenoble").addEventListener("click", () => {
+  reglages.regler("ville", "grenoble");
+  location.reload();
+});
+
 async function demarrer(): Promise<void> {
   $("reessayer").onclick = () => void demarrer();
   $("panne-titre").textContent = "Chargement…";
   $("panne-texte").textContent = "Les caméras arrivent.";
-  $("reessayer").hidden = true;
+  $("reessayer").hidden = $("retour-grenoble").hidden = true;
   $("jauge").hidden = false;
   try {
     const ville = preparer(await chargerPaquet(ADRESSE_PAQUET, {
@@ -41,6 +49,7 @@ async function demarrer(): Promise<void> {
     $("panne-texte").textContent =
       erreur instanceof ErreurPaquet ? PAQUET_ILLISIBLE[erreur.raison] : "La carte ne peut pas s'afficher sur ce navigateur.";
     $("reessayer").hidden = false;
+    $("retour-grenoble").hidden = VILLE === VILLES.grenoble;
   }
 }
 

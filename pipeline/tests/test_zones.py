@@ -1,12 +1,12 @@
 import math
 
 import pytest
-from shapely import Point, box
+from shapely import Point, Polygon, box
 
 from anglemort.geo import vers_l93, vers_wgs84
 from anglemort.modele import Camera
 from anglemort.vision import Defauts, ParametresVision
-from anglemort.zones import Batiments, zone, zone_camera
+from anglemort.zones import Batiments, _surface, zone, zone_camera
 
 
 def disque(portee=30):
@@ -106,3 +106,8 @@ def test_direction_contredite_par_un_mur_donne_un_disque_prudent():
 def test_direction_plausible_gardee():
     z, p = zone_camera(camera(type="fixe", direction=90), {}, D, Batiments([]))
     assert p.confiance == "type_et_direction" and z.contains(Point(ICI[0] + 20, ICI[1]))
+
+
+def test_un_trait_sans_surface_est_retire():
+    vue = _surface(Polygon([(0, 0), (0, 30), (0, 0), (30, 0), (30, 10)]))
+    assert vue.geom_type == "Polygon" and vue.area == pytest.approx(150)

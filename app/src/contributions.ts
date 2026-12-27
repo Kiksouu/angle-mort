@@ -1,6 +1,7 @@
 // Fusionne ce qu'ont fait les membres avec le paquet public, sur le téléphone.
 import type { Feature, MultiPolygon, Point, Polygon } from "geojson";
 import type { Camera, LonLat, Paquet, Troncon, TypeCamera, Zone } from "./paquet";
+import { dansLaVille, type Ville } from "./ville";
 import { type Batiments, SANS_BATIMENTS, zoneDe } from "./vision";
 import { IndexZones, metresFilmes } from "./zones";
 
@@ -35,6 +36,10 @@ export interface Contributions {
 type FeatureZone = Feature<Polygon | MultiPolygon, Zone>;
 type Boite = [number, number, number, number];
 const CACHEES = ["masquee", "retiree"];
+
+/** Le serveur garde les ajouts de toutes les villes : on n'en retient que ceux de la carte ouverte. */
+export const deLaVille = (c: Contributions, ville: Ville): Contributions =>
+  ({ ...c, ajouts: c.ajouts.filter(({ lon, lat }) => dansLaVille(ville, [lon, lat])) });
 
 export function fusionner(paquet: Paquet, c: Contributions, batiments: Batiments | null): Paquet {
   if (!c.ajouts.length && !c.corrections.length && !Object.keys(c.statuts).length) return paquet;

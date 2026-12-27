@@ -15,7 +15,8 @@ import { DEFAUTS, type Reglages, type Valeurs } from "./reglages";
 import { FAMILLES, GLYPHES } from "./reperes";
 import * as textes from "./textes";
 import { aspectDe, habillerPage, surTheme } from "./theme";
-import { dansLaVille, type FicheCamera, type Ville } from "./ville";
+import { compterCameras, dansLaVille, type FicheCamera, type Ville } from "./ville";
+import { VILLE } from "./villes";
 import { morceauxFilmes, zonesTraversees } from "./zones";
 
 type Vue =
@@ -89,6 +90,7 @@ export class Interface {
     const { manifest } = ville.paquet;
     this.feuille = new Feuille($("feuille"), $("poignee"), () => this.surTaille(), () => this.montrer("accueil"));
     this.compter();
+    $("compteur-ville").textContent = VILLE.court;
     $("compteur").hidden = false;
     $("donnees").textContent =
       `Données du ${textes.dateDonnees(manifest.construit_le)}.` +
@@ -125,7 +127,7 @@ export class Interface {
   }
 
   private compter(): void {
-    $("total").textContent = this.ville.fiches.size.toLocaleString("fr-FR");
+    $("total").textContent = compterCameras(this.ville.fiches.values()).toLocaleString("fr-FR");
   }
 
   /** Les ajouts des membres viennent d'être fondus dans la carte : ce qui est affiché se recalcule. */
@@ -382,7 +384,7 @@ export class Interface {
     const rayon = this.reglages.lire("rayon");
     const autour = e ? camerasAutour(this.ville, e.point, rayon) : [];
     const etat = e ? etatIci(this.ville, e.point, e.precisionM) : null;
-    const t = etat ? textes.temoin(etat, autour.filter((v) => v.teVoit).length, autour.length, rayon) : { titre: "Suis-je filmé ici ?", detail: "Touche pour savoir" };
+    const t = etat ? textes.temoin(etat, autour.filter((v) => v.teVoit).length, compterCameras(autour.map((v) => v.fiche)), rayon) : { titre: "Suis-je filmé ici ?", detail: "Touche pour savoir" };
     $("temoin").dataset.etat = etat ?? "inconnu";
     $("temoin-titre").textContent = t.titre;
     $("temoin-detail").textContent = (e && textes.position(e)) || t.detail;
@@ -410,7 +412,7 @@ export class Interface {
       : etat === "dehors" ? textes.HORS_VILLE_DETAIL : textes.position(e) ?? "La liste te suit quand tu marches.";
     $("cameras-position").hidden = !!e;
     $("accueil-chiffres").hidden = !e || etat === "dehors";
-    $("proches").textContent = String(autour.length);
+    $("proches").textContent = String(compterCameras(autour.map((v) => v.fiche)));
     $("proches-rayon").textContent = `à ${rayon} m`;
     $("filme").textContent = etat === "filme" ? "oui" : etat === "peut-etre" ? "peut-être" : "rien de connu";
     $("filme").className = etat === "filme" || etat === "peut-etre" ? "rose" : "";
@@ -662,6 +664,7 @@ export class Interface {
         return [dt, dd];
       }),
     );
+    $("calcul").hidden = !zone;
     presser("calcul", calcul);
     this.carte.selection(fiche, calcul);
     presser("fiche-isoler", this.seule !== null);
@@ -713,6 +716,7 @@ export class Interface {
     }
     $("reglages-origine").addEventListener("click", () => this.reglages.remettre());
     this.reglages.surChangement((cle) => {
+      if (cle === "ville") return location.reload();
       montrer();
       habillerPage(this.reglages);
       if (HABITS.has(cle)) this.habiller();

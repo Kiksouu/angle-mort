@@ -1,16 +1,17 @@
 // Toutes les phrases qui dépendent des données.
 import type { Etat } from "./alentours";
 import { distance } from "./geo";
-import type { ErreurPaquet, Camera, TypeCamera, Zone } from "./paquet";
+import { disparue, type Camera, type ErreurPaquet, type TypeCamera, type Zone } from "./paquet";
 import type { ErreurTrajet, Trajet } from "./itineraire";
 import type { HorsChamp } from "./placer";
 import type { EtatPosition, PositionConnue } from "./position";
 import type { Changements, ErreurServeur, Proposition, Saisie } from "./serveur";
+import { VILLE } from "./villes";
 
 export const PRECISION_CORRECTE_M = 50;
 
-export const HORS_VILLE = "Tu es en dehors de Grenoble et Saint-Martin-d'Hères.";
-export const HORS_VILLE_DETAIL = "Les caméras n'y sont pas relevées, donc l'app ne peut rien dire ici.";
+export const HORS_VILLE = `Tu es en dehors de ${VILLE.nom}.`;
+export const HORS_VILLE_DETAIL = "L'app ne peut rien dire ici. Tu peux changer de ville dans les réglages.";
 export const AUCUN_ESPACE = "Aucun endroit public hors champ à proximité.";
 
 export const TRAJET_IMPOSSIBLE: Record<ErreurTrajet["raison"], string> = {
@@ -22,6 +23,7 @@ export const TRAJET_IMPOSSIBLE: Record<ErreurTrajet["raison"], string> = {
 
 export const PAQUET_ILLISIBLE: Record<ErreurPaquet["raison"], string> = {
   reseau: "Les caméras n'ont pas pu être chargées. Vérifie ta connexion.",
+  absent: `Les caméras de ${VILLE.nom} ne sont pas encore en ligne. Réessaie plus tard.`,
   format: "Les données ont changé de format. Recharge la page pour mettre l'app à jour.",
   incomplet: "Les données reçues sont incomplètes. Réessaie dans quelques minutes.",
 };
@@ -67,11 +69,16 @@ const TYPES: Record<Camera["type"], string> = {
   panoramique: "Caméra panoramique",
   inconnu: "Caméra de type inconnu",
 };
-export const typeCamera = (c: Camera): string => TYPES[c.type];
+/** « 3 caméras autorisées » pour une adresse déclarée en préfecture : leurs types n'y sont pas écrits. */
+export const typeCamera = (c: Camera): string => {
+  if (c.source !== "raa") return TYPES[c.type];
+  const { nombre = 1 } = c;
+  return nombre === null ? "Caméras autorisées" : pluriel(nombre, "caméra autorisée", "caméras autorisées");
+};
 
 const SOURCES: Record<Camera["source"], string> = {
   osm: "Relevée dans OpenStreetMap",
-  raa: "Déclarée en préfecture",
+  raa: "Déclaration en préfecture",
   communaute: "Ajoutée par un utilisateur",
 };
 const STATUTS: Record<string, string> = { verifiee: " · vérifiée", a_confirmer: " · à confirmer" };
@@ -82,13 +89,18 @@ export const source = (c: Camera): string => {
 };
 
 export const doute = (c: Camera): string | null =>
-  c.exterieur_sur ? null : "Peut-être à l'intérieur : la fiche OpenStreetMap ne le dit pas.";
+  [
+    disparue(c) && "Peut-être disparue : relevée il y a longtemps, sa présence est à vérifier.",
+    !c.exterieur_sur && "Peut-être à l'intérieur : la fiche OpenStreetMap ne le dit pas.",
+  ].filter(Boolean).join(" ") || null;
 
 export function origine(c: Camera, z: Zone | null, calibre: boolean): { titre: string; texte: string } {
   if (!z) {
     return {
       titre: "Emplacement approximatif",
-      texte: "On sait qu'une caméra est déclarée dans ce secteur, pas où elle est posée. Aucune zone n'est tracée.",
+      texte: c.nombre === null || (c.nombre ?? 1) > 1
+        ? "On sait que des caméras sont déclarées dans ce secteur, pas où elles sont posées. Aucune zone n'est tracée."
+        : "On sait qu'une caméra est déclarée dans ce secteur, pas où elle est posée. Aucune zone n'est tracée.",
     };
   }
   const reserve = calibre ? "" : " Ces valeurs sont estimées.";
@@ -108,7 +120,15 @@ export function origine(c: Camera, z: Zone | null, calibre: boolean): { titre: s
 }
 
 export function details(c: Camera): [string, string][] {
+  const adresse: [string, string][] = c.adresse ? [["Adresse", c.adresse]] : [];
+  // Une déclaration ne dit rien de la pose : elle nomme le lieu, et parfois combien de caméras.
+  if (c.source === "raa") {
+    if (c.operateur) adresse.push(["Lieu", c.operateur]);
+    if (c.nombre === null) adresse.push(["Nombre", "non précisé"]);
+    return adresse;
+  }
   return [
+    ...adresse,
     ["Direction", c.direction === null ? "inconnue" : `${Math.round(c.direction)}°`],
     ["Support", c.support ?? "non renseigné"],
     ["Opérateur", c.operateur ?? "non renseigné"],
@@ -143,7 +163,7 @@ export const REFUS: Record<string, string> = {
   deja: "Tu l'as déjà fait.",
   auteur: "C'est ta propre contribution : aux autres de confirmer.",
   inconnue: "Cette caméra n'existe plus, ou n'est pas encore connue du serveur.",
-  hors_ville: "Cet endroit est hors de Grenoble et Saint-Martin-d'Hères.",
+  hors_ville: `Cet endroit est hors de ${VILLE.nom}.`,
   doublon: "Une caméra a déjà été ajoutée à cet endroit.",
   trop: "C'est beaucoup pour une journée. Reprends demain.",
   trop_loin: "C'est trop loin de la caméra. Ajoute plutôt une nouvelle caméra.",

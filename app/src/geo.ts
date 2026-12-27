@@ -1,8 +1,8 @@
 // Géométrie à l'échelle d'une ville : le plan local suffit, l'écart est de quelques centimètres.
 import type { LonLat } from "./paquet";
+import { VILLE } from "./villes";
 
-const LAT0 = 45.18;
-const MX = 111_320 * Math.cos((LAT0 * Math.PI) / 180);
+const MX = 111_320 * Math.cos((VILLE.latitude * Math.PI) / 180);
 const MY = 111_132;
 
 export type XY = [number, number];

@@ -21,8 +21,9 @@ test("un changement prévient et se retrouve au prochain lancement", () => {
 });
 
 test("une valeur abîmée ou inconnue est ignorée, les autres sont gardées", () => {
-  const m = memoire({ "angle-mort-reglages": JSON.stringify({ theme: "fluo", rayon: 200, vieux: 1, vibrer: "oui", discretion: 300 }) });
+  const m = memoire({ "angle-mort-reglages": JSON.stringify({ ville: "paris", theme: "fluo", rayon: 200, vieux: 1, vibrer: "oui", discretion: 300 }) });
   const r = new Reglages(m);
+  expect(r.lire("ville")).toBe("grenoble");
   expect(r.lire("theme")).toBe(DEFAUTS.theme);
   expect(r.lire("rayon")).toBe(200);
   expect(r.lire("vibrer")).toBe(false);
@@ -35,6 +36,12 @@ test("navigation privée : l'app marche même sans pouvoir enregistrer", () => {
   const r = new Reglages({ getItem: () => { throw new Error("interdit"); }, setItem: () => { throw new Error("plein"); } });
   r.regler("rayon", 50);
   expect(r.lire("rayon")).toBe(50);
+});
+
+test("remettre les réglages ne change pas de ville", () => {
+  const r = new Reglages(memoire({ "angle-mort-reglages": JSON.stringify({ ville: "lyon", rayon: 50 }) }));
+  r.remettre();
+  expect(r.tout()).toEqual({ ...DEFAUTS, ville: "lyon" });
 });
 
 test("tout remettre à zéro prévient pour chaque réglage changé", () => {

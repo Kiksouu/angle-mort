@@ -79,3 +79,30 @@ def test_camera_sans_tag_surveillance_gardee_en_doute():
     noeud = {"type": "node", "id": 9, "lon": 5.7, "lat": 45.2, "tags": {"man_made": "surveillance"}}
     assert cameras_depuis_overpass({"elements": [noeud]})[0].exterieur_sur is False
     assert par_id("osm-node-1").exterieur_sur is True
+
+
+def noeud(id_, **tags):
+    return {"type": "node", "id": id_, "lon": 5.7, "lat": 45.2, "tags": {"man_made": "surveillance"} | tags}
+
+
+def test_camera_de_circulation_gardee_vigile_et_interieur_ecartes():
+    cameras = cameras_depuis_overpass({"elements": [
+        noeud(1, surveillance="traffic"), noeud(2, surveillance="private"),
+        noeud(3, surveillance="indoor"), noeud(4, **{"surveillance:type": "guard"}),
+    ]})
+    assert [(c.id, c.exterieur_sur) for c in cameras] == [("osm-node-1", True), ("osm-node-2", False)]
+
+
+def test_camera_peut_etre_disparue_signalee():
+    [c] = cameras_depuis_overpass({"elements": [noeud(1, fixme="Cette caméra n'est peut-être plus présente")]})
+    assert c.presence_sure is False
+
+
+def test_second_serveur_quand_le_premier_ne_repond_pas(monkeypatch):
+    def get(url, **k):
+        if "overpass-api.de" in url:
+            raise osm.requests.ConnectionError
+        return type("R", (), {"ok": True})
+
+    monkeypatch.setattr(osm.requests, "get", get)
+    assert osm.overpass_disponible() == "https://overpass.private.coffee/api"
