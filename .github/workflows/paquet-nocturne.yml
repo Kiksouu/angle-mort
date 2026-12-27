@@ -49,9 +49,10 @@ jobs:
 
       # Un échec arrête cette ville ici : son dernier bon paquet reste en ligne.
       # Les serveurs OpenStreetMap saturent souvent : trois essais espacés, chacun reprend le cache du précédent.
+      # osmnx attend sans fin un serveur saturé : 20 minutes par essai, sinon les autres villes attendraient avec lui.
       - run: |
           for essai in 1 2 3; do
-            python -m anglemort construire --ville "$VILLE" --sortie "nouveau/$DOSSIER" ${{ inputs.accepter_baisse && '--accepter-baisse' || '' }} && exit 0
+            timeout 20m python -m anglemort construire --ville "$VILLE" --sortie "nouveau/$DOSSIER" ${{ inputs.accepter_baisse && '--accepter-baisse' || '' }} && exit 0
             [ "$essai" = 3 ] || sleep 600
           done
           exit 1
