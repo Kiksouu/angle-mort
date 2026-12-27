@@ -1,0 +1,49 @@
+id,commune_key,site,adresse,nombre,type,lat,lon,date,url
+grenoble-aubert-dubayet,GRENOBLE,Porche,Vers le 3 rue Aubert Dubayet,1,,45.186231,5.723704,2025-04-05,https://api.panoramax.xyz/?focus=pic&pic=a47b48cd-40b3-45e4-9d12-91268b4dc340
+lyon-bir-hakeim,LYON,Caméra mobile de la ville,Place Bir-Hakeim,1,,45.752642,4.855274,2026-06,https://tribunedelyon.fr/societe/bir-hakeim-riverains-mise-demeure-doucet/
+villeurbanne-jacques-prevert,VILLEURBANNE,Ville de Villeurbanne,Square Jacques Prévert,,,45.763527,4.877094,2018-03-16,https://tribunedelyon.fr/urbanisme-immobilier/villeurbanne-30-cameras-de-videoprotection-dici-juin/
+villeurbanne-etienne-gagnaire,VILLEURBANNE,Parking du centre nautique Étienne-Gagnaire,,4,,45.766798,4.909676,2014-04-15,https://www.rue89lyon.fr/2014/04/15/villeurbanne-installe-cameras-sans-convertir-videosurveillance/
+montelimar-ravaly,MONTELIMAR,Feux du giratoire de Ravaly,Boulevard du Président René Coty,,,44.534595,4.758838,2026-09,https://www.montelimar.fr/wp-content/uploads/2026/09/mag-ville-2026-rentree-web-1.pdf
+mapillary-1317816295278465,GRENOBLE,,,1,fixe,45.17994,5.702226,2018-08-17,https://www.mapillary.com/app/?pKey=133698142084634&focus=photo
+mapillary-1634419087010989,GRENOBLE,,,1,dome,45.19159,5.70641,2023-02-25,https://www.mapillary.com/app/?pKey=724425825829852&focus=photo
+mapillary-544740756898170,GRENOBLE,,,1,dome,45.200165,5.707223,2018-08-17,https://www.mapillary.com/app/?pKey=3882976601738626&focus=photo
+mapillary-299289348575750,GRENOBLE,,,1,dome,45.20712,5.697969,2018-08-17,https://www.mapillary.com/app/?pKey=1730002737203322&focus=photo
+mapillary-337234584432879,GRENOBLE,,,1,dome,45.159206,5.709148,2018-08-16,https://www.mapillary.com/app/?pKey=498456027944206&focus=photo
+mapillary-471404893949211,GRENOBLE,,,1,dome,45.170082,5.712853,2018-08-17,https://www.mapillary.com/app/?pKey=396717191341720&focus=photo
+mapillary-286972973786195,GRENOBLE,,,1,dome,45.15959,5.724369,2023-06-08,https://www.mapillary.com/app/?pKey=204752715365794&focus=photo
+mapillary-744520059557869,GRENOBLE,,,1,fixe,45.171192,5.726082,2018-08-16,https://www.mapillary.com/app/?pKey=201577318308033&focus=photo
+mapillary-4211485805570300,GRENOBLE,,,1,dome,45.16386,5.72407,2018-08-16,https://www.mapillary.com/app/?pKey=544259699918094&focus=photo
+mapillary-284575680067085,GRENOBLE,,,1,fixe,45.18856,5.728344,2018-01-27,https://www.mapillary.com/app/?pKey=785625192086554&focus=photo
+mapillary-814797202781570,GRENOBLE,,,1,fixe,45.16031,5.73786,2018-05-26,https://www.mapillary.com/app/?pKey=1210352042732199&focus=photo
+mapillary-1210545522738394,SAINT-MARTIN-D-HERES,,,1,fixe,45.166466,5.766791,2018-08-17,https://www.mapillary.com/app/?pKey=763146481038254&focus=photo
+mapillary-3389160251393640,SAINT-MARTIN-D-HERES,,,1,dome,45.168625,5.766463,2024-09-18,https://www.mapillary.com/app/?pKey=8238591149592849&focus=photo
+mapillary-1383377076969697,SAINT-MARTIN-D-HERES,,,1,fixe,45.172928,5.758639,2026-06-14,https://www.mapillary.com/app/?pKey=2313128379430053&focus=photo
+mapillary-7950462155016934,SAINT-MARTIN-D-HERES,,,1,dome,45.181488,5.762782,2023-08-20,https://www.mapillary.com/app/?pKey=815423700048933&focus=photo
+mapillary-547922736591916,SAINT-MARTIN-D-HERES,,,1,fixe,45.182957,5.771343,2018-10-20,https://www.mapillary.com/app/?pKey=1571464279719298&focus=photo
+mapillary-496372461702268,SAINT-MARTIN-D-HERES,,,1,dome,45.184227,5.773657,2018-08-17,https://www.mapillary.com/app/?pKey=167344105311301&focus=photo
+mapillary-660717424943252,SAINT-MARTIN-D-HERES,,,1,dome,45.18429,5.772085,2021-12-14,https://www.mapillary.com/app/?pKey=400915881813645&focus=photo
+mapillary-1657527645476582,LYON,,,1,dome,45.764984,4.800649,2026-07-04,https://www.mapillary.com/app/?pKey=2332608943937681&focus=photo
+mapillary-871499921157074,LYON,,,1,dome,45.763897,4.805301,2023-07-20,https://www.mapillary.com/app/?pKey=317284933968856&focus=photo
+mapillary-955006365247819,LYON,,,1,dome,45.732674,4.818933,2019-05-14,https://www.mapillary.com/app/?pKey=5660730150634318&focus=photo
+mapillary-282066118164397,LYON,,,1,dome,45.73931,4.819465,2023-11-27,https://www.mapillary.com/app/?pKey=326466156804153&focus=photo
+mapillary-474582460287329,LYON,,,1,dome,45.744133,4.819059,2019-02-22,https://www.mapillary.com/app/?pKey=225184802279973&focus=photo
+mapillary-464575443122768,LYON,,,1,dome,45.726852,4.826788,2026-09-11,https://www.mapillary.com/app/?pKey=1713128502425597&focus=photo
+mapillary-3874893255975810,LYON,,,1,fixe,45.7268,4.825547,2026-12-04,https://www.mapillary.com/app/?pKey=1394867642235549&focus=photo
+mapillary-904808138824366,LYON,,,1,dome,45.726795,4.825552,2026-04-11,https://www.mapillary.com/app/?pKey=888417527560432&focus=photo
+mapillary-946920320476211,LYON,,,1,dome,45.7315,4.824614,2026-11-20,https://www.mapillary.com/app/?pKey=1178781667622360&focus=photo
+mapillary-1808137750517726,LYON,,,1,dome,45.728764,4.824211,2026-12-12,https://www.mapillary.com/app/?pKey=1117895841218271&focus=photo
+mapillary-507297680398876,LYON,,,1,dome,45.754406,4.830857,2020-04-25,https://www.mapillary.com/app/?pKey=613294140069374&focus=photo
+mapillary-7846620622093583,LYON,,,1,dome,45.751186,4.823632,2024-05-21,https://www.mapillary.com/app/?pKey=1156669182186709&focus=photo
+mapillary-788989181977676,LYON,,,1,fixe,45.750263,4.824487,2018-04-07,https://www.mapillary.com/app/?pKey=1099353657215011&focus=photo
+mapillary-1679589828892771,LYON,,,1,fixe,45.760975,4.828905,2018-04-01,https://www.mapillary.com/app/?pKey=248798566982296&focus=photo
+mapillary-858601378064243,LYON,,,1,dome,45.7596,4.828381,2019-06-18,https://www.mapillary.com/app/?pKey=940526893154977&focus=photo
+mapillary-1569978817603991,LYON,,,1,dome,45.725372,4.84473,2026-12-17,https://www.mapillary.com/app/?pKey=1455660292992515&focus=photo
+mapillary-4311029212260858,LYON,,,1,fixe,45.736633,4.844649,2017-02-26,https://www.mapillary.com/app/?pKey=304266074477985&focus=photo
+mapillary-502056897896921,LYON,,,1,fixe,45.740566,4.848755,2017-10-10,https://www.mapillary.com/app/?pKey=1193226944466010&focus=photo
+mapillary-1731459273721437,LYON,,,1,fixe,45.75023,4.841906,2019-05-15,https://www.mapillary.com/app/?pKey=300458281755915&focus=photo
+mapillary-3675540139241183,LYON,,,1,fixe,45.758636,4.844682,2018-08-28,https://www.mapillary.com/app/?pKey=879185309296994&focus=photo
+mapillary-1479550552781645,LYON,,,1,dome,45.740944,4.859942,2023-07-20,https://www.mapillary.com/app/?pKey=617412020225672&focus=photo
+mapillary-247328341405639,LYON,,,1,dome,45.74313,4.855665,2023-07-20,https://www.mapillary.com/app/?pKey=932110944556762&focus=photo
+mapillary-928349071276903,LYON,,,1,fixe,45.76234,4.857701,2017-05-15,https://www.mapillary.com/app/?pKey=165800238695726&focus=photo
+mapillary-923420523897179,VILLEURBANNE,,,1,fixe,45.793503,4.879406,2026-09-20,https://www.mapillary.com/app/?pKey=2195781057670856&focus=photo
+mapillary-303480414580050,LYON,,,1,dome,45.730976,4.885889,2017-05-17,https://www.mapillary.com/app/?pKey=266632058475448&focus=photo

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from anglemort.modele import Camera
-from anglemort.raa import implantations_depuis_csv, sans_deja_relevees
+from anglemort.raa import implantations_depuis_csv, reperees_depuis_csv, sans_deja_relevees
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sites_geo.csv"
 
@@ -23,6 +23,20 @@ def test_deux_boutiques_a_la_meme_adresse_font_un_point(tmp_path):
         "69-2026-01-01-00002,20250001,Banque,1 rue X,LYON,voie_publique,45.76,4.83,1,2\n", encoding="utf-8")
     [camera] = implantations_depuis_csv(fichier, {"LYON"})
     assert (camera.id, camera.operateur, camera.nombre, camera.adresse) == ("raa-69-20250001", "Tabac, Banque", 4, "1 rue X")
+
+
+def test_camera_reperee(tmp_path):
+    chemin = tmp_path / "reperees.csv"
+    chemin.write_text(
+        "id,commune_key,site,adresse,nombre,type,lat,lon,date,url\n"
+        "place-x,LYON,,Place X,,,45.76,4.83,2026-06,https://exemple.fr\n"
+        "photo,LYON,,,1,dome,45.77,4.83,2018-04-02,https://exemple.fr\n"
+        "place-y,PARIS,,Place Y,2,,48.85,2.35,2026-06,https://exemple.fr\n",
+        encoding="utf-8",
+    )
+    lieu, photo = reperees_depuis_csv(chemin, {"LYON"})
+    assert (lieu.id, lieu.source, lieu.nombre, lieu.confiance_position, lieu.presence_sure) == ("reperee-place-x", "reperee", None, "site", True)
+    assert (photo.type, photo.nombre, photo.confiance_position, photo.presence_sure) == ("dome", 1, "point", False)
 
 
 def test_lieu_deja_releve_ecarte_sauf_s_il_y_a_plus_de_cameras():

@@ -8,7 +8,7 @@ export type Confiance = "modele_et_direction" | "modele" | "type_et_direction" |
 
 export interface Camera {
   id: string;
-  source: "osm" | "communaute" | "raa";
+  source: "osm" | "communaute" | "raa" | "reperee";
   type: TypeCamera;
   direction: number | null;
   support: string | null;
@@ -20,7 +20,7 @@ export interface Camera {
   /** Ces trois champs manquent dans les anciens paquets. Faux : relevée il y a longtemps, à vérifier. */
   presence_sure?: boolean;
   adresse?: string | null;
-  /** Caméras autorisées dehors à cette adresse, null si ce n'est pas précisé. */
+  /** Caméras autorisées ou repérées dehors à cette adresse, null si ce n'est pas précisé. */
   nombre?: number | null;
   /** Parmi elles, celles sans doute déjà sur la carte. */
   deja_relevees?: number;

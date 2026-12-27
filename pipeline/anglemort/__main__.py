@@ -14,7 +14,7 @@ from .exposition import cameras_qui_comptent, exposition, union_zones, zones_non
 from .modele import Camera
 from .osm import ErreurSource, cameras_depuis_overpass, overpass_disponible, telecharger_overpass
 from .paquet import ErreurRegression, ecrire_paquet
-from .raa import implantations_depuis_csv, sans_deja_relevees
+from .raa import implantations_depuis_csv, reperees_depuis_csv, sans_deja_relevees
 from .recueils import VALIDITE_ANS, recueillir
 from .ville import aires_publiques, batiments, contour, elargir, espace_public, lieux, reseau_pieton
 from .vision import CONFIG, charger_catalogue, charger_defauts, portee_max
@@ -53,10 +53,13 @@ def construire(args: argparse.Namespace) -> None:
     cameras = cameras_depuis_overpass(telecharger_overpass(elargir(limite, MARGE_RUES_M + portee)))
     if args.communaute:
         cameras += cameras_communaute(args.communaute)
+    reperees = reperees_depuis_csv(args.reperees, set(communes.values()))
+    cameras += [c for c in reperees if c.confiance_position == "point"]
     declarees = [i for f in args.recueils for i in implantations_depuis_csv(f, set(communes.values()))]
     nouvelles = sans_deja_relevees(declarees, cameras)
     print(f"{len(cameras)} caméras relevées, {len(nouvelles)} lieux déclarés en plus sur {len(declarees)}", flush=True)
     cameras += nouvelles
+    cameras += sans_deja_relevees([c for c in reperees if c.confiance_position == "site"], cameras)
     if args.statuts:
         cameras = appliquer_statuts(cameras, json.loads(args.statuts.read_text(encoding="utf-8")))
 
@@ -102,8 +105,9 @@ def main(argv: list[str] | None = None) -> int:
     c = commandes.add_parser("construire", help="construit une nouvelle version du paquet")
     c.add_argument("--sortie", type=Path, required=True)
     c.add_argument("--ville", choices=list(charger_villes()), default="grenoble")
-    c.add_argument("--recueils", type=Path, nargs="*", default=sorted(DONNEES.glob("*.csv")),
+    c.add_argument("--recueils", type=Path, nargs="*", default=[DONNEES / "declarees.csv", DONNEES / "villes.csv"],
                    help="CSV des lieux déclarés (par défaut ceux de pipeline/donnees)")
+    c.add_argument("--reperees", type=Path, default=DONNEES / "reperees.csv", help="CSV des caméras vues sur photo ou dans la presse")
     c.add_argument("--statuts", type=Path, help="JSON id → statut")
     c.add_argument("--communaute", type=Path, help="JSON des caméras ajoutées par les utilisateurs")
     c.add_argument("--accepter-baisse", action="store_true", help="publie malgré une baisse de plus de 20 %%")

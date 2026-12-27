@@ -65,8 +65,8 @@ test("« Hors champ » depuis 200 caméras : toujours un point vraiment libre", 
   let sans = 0;
   let dehors = 0;
   let hors = 0;
-  // Un lieu déclaré n'a pas de zone : on y est déjà hors champ.
-  const cameras = paquet.cameras.features.filter((f) => f.properties.source !== "raa").filter((_, i) => i % 6 === 0);
+  // Un emplacement approximatif n'a pas de zone : on y est déjà hors champ.
+  const cameras = paquet.cameras.features.filter((f) => f.properties.confiance_position === "point").filter((_, i) => i % 6 === 0);
   for (const { geometry } of cameras) {
     const debut = performance.now();
     const r = plusProcheLibre(ville, geometry.coordinates as LonLat);

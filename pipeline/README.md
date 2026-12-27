@@ -30,19 +30,25 @@ Les planchers de `config/villes.toml` valent toujours, même au premier lancemen
 ## Lieux déclarés
 
 OpenStreetMap ne connaît pas toutes les caméras. `donnees/` y ajoute les lieux où une préfecture a
-autorisé des caméras dehors :
+autorisé des caméras dehors, et quelques autres :
 
 - `declarees.csv` : arrêtés de moins de cinq ans, lus par `recueillir` ;
 - `villes.csv` : réseaux municipaux et lieux placés à la main, d'après les arrêtés et les magazines
-  municipaux. À relire à la main, rien ne l'expire.
+  municipaux. À relire à la main, rien ne l'expire ;
+- `reperees.csv` : caméras vues sur une photo de rue (Mapillary, Panoramax) ou citées par la presse ou une
+  mairie. Même règle. Avec un `type`, la caméra est un point relevé, avec sa zone ; sans, un lieu approximatif.
+  Mapillary confond souvent caméra et projecteur : n'ajouter que ce qui a été vérifié sur la photo, à plus de
+  25 m d'une caméra connue.
 
 ```
 python -m anglemort recueillir --cache cache/recueils
 ```
 
-Il faut `pdftotext` (poppler) ; la première lecture télécharge environ 1 000 PDF. **Relire
+Il faut `pdftotext` (poppler) ; la première lecture télécharge environ 2 000 PDF : ceux qu'Attrap signale, et ceux que
+seuls les sites des préfectures listent (avant 2024 surtout). **Relire
 `declarees.csv` avant de le committer** : vider la colonne `site` quand c'est le nom d'une personne,
-elle restera vide ensuite.
+elle restera vide ensuite. Les refuges pour femmes victimes de violences sont écartés d'office : vérifier
+qu'aucun ne passe sous un autre nom.
 
 Un arrêté donne une adresse et un nombre, pas l'emplacement de chaque caméra : le lieu est un point
 approximatif, sans zone de vision, et ne compte pas dans les trajets. Il est écarté quand OSM connaît

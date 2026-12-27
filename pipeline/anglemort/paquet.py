@@ -15,7 +15,7 @@ from .modele import Camera
 from .ville import Noeud, Troncon
 from .vision import Defauts, ParametresVision
 
-ATTRIBUTION = "© contributeurs OpenStreetMap, ODbL"
+ATTRIBUTION = "© contributeurs OpenStreetMap, ODbL · photos Mapillary, CC BY-SA"
 # À augmenter quand l'app doit changer pour lire le paquet.
 FORMAT = 3
 ORIGINE_BATIMENTS = (5.6, 45.1)
