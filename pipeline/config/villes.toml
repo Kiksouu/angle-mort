@@ -1,0 +1,14 @@
+# En dessous des planchers, les données sont forcément incomplètes et rien n'est publié.
+
+[grenoble]
+communes = { 38185 = "GRENOBLE", 38421 = "SAINT-MARTIN-D-HERES" }
+# Relevé du 2026-12-21 : 1203 caméras, 35 712 tronçons, 25 666 bâtiments.
+planchers = { cameras = 800, zones = 800, troncons = 25000, batiments = 18000 }
+
+[lyon]
+communes = { 69123 = "LYON", 69266 = "VILLEURBANNE" }
+planchers = { cameras = 1, zones = 1, troncons = 1, batiments = 1 }
+
+[montelimar]
+communes = { 26198 = "MONTELIMAR" }
+planchers = { cameras = 1, zones = 1, troncons = 1, batiments = 1 }

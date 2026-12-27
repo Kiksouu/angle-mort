@@ -1,6 +1,6 @@
 # Pipeline de données d'Angle Mort
 
-Construit le paquet que l'app télécharge : caméras extérieures de Grenoble et Saint-Martin-d'Hères,
+Construit le paquet que l'app télécharge : caméras extérieures d'une ville,
 zones de vision coupées par les bâtiments, réseau piéton avec les mètres filmés de chaque rue,
 et espace public hors du champ des caméras connues.
 
@@ -10,20 +10,43 @@ et espace public hors du champ des caméras connues.
 pip install -e "pipeline[dev]"
 pytest pipeline/tests
 python -m anglemort construire --sortie dist/paquet
+python -m anglemort construire --ville lyon --sortie dist/paquet/lyon
 ```
 
 Options :
 
 | Option | Contenu |
 |---|---|
-| `--recueils` | `sites_geo.csv` produit par `raa-isere` |
+| `--ville` | une ville de `config/villes.toml` : `grenoble` (par défaut), `lyon`, `montelimar` |
+| `--recueils` | CSV des lieux déclarés, par défaut ceux de `donnees/` |
 | `--statuts` | JSON `{"osm-node-123": "masquee"}` |
 | `--communaute` | JSON, liste de caméras aux champs de `anglemort.modele.Camera` |
 
 La commande refuse de publier (code 1) si une source est en panne, ou si le paquet perd plus de
 20 % de ses caméras, zones, tronçons ou bâtiments par rapport au précédent. Si la baisse est réelle,
 relancer avec `--accepter-baisse` (sur GitHub : lancer le workflow à la main en cochant la case).
-Les planchers de `config/planchers.toml` valent toujours, même au premier lancement.
+Les planchers de `config/villes.toml` valent toujours, même au premier lancement.
+
+## Lieux déclarés
+
+OpenStreetMap ne connaît pas toutes les caméras. `donnees/` y ajoute les lieux où une préfecture a
+autorisé des caméras dehors :
+
+- `declarees.csv` : arrêtés de moins de cinq ans, lus par `recueillir` ;
+- `villes.csv` : réseaux municipaux et lieux placés à la main, d'après les arrêtés et les magazines
+  municipaux. À relire à la main, rien ne l'expire.
+
+```
+python -m anglemort recueillir --cache cache/recueils
+```
+
+Il faut `pdftotext` (poppler) ; la première lecture télécharge environ 1 000 PDF. **Relire
+`declarees.csv` avant de le committer** : vider la colonne `site` quand c'est le nom d'une personne,
+elle restera vide ensuite.
+
+Un arrêté donne une adresse et un nombre, pas l'emplacement de chaque caméra : le lieu est un point
+approximatif, sans zone de vision, et ne compte pas dans les trajets. Il est écarté quand OSM connaît
+déjà au moins autant de caméras à moins de 40 m.
 
 ## Publication nocturne
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#FF48B0">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="Les caméras de Grenoble et Saint-Martin-d'Hères, et comment les éviter à pied.">
+<meta name="description" content="Les caméras de Grenoble, Lyon et Montélimar, et comment les éviter à pied.">
 <title>Angle Mort</title>
 <link rel="icon" href="icones/192.png" type="image/png">
 <link rel="apple-touch-icon" href="icones/180.png">
@@ -14,13 +14,13 @@
 </head>
 <body class="sans-carte" data-bandeau="oui" data-feuille="non">
 <svg width="0" height="0" class="sr" aria-hidden="true"><defs><pattern id="trame-fine" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.8" style="fill:var(--zone)"/></pattern><pattern id="trame-grosse" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.5" cy="4.5" r="2.6" style="fill:var(--zone)"/></pattern></defs></svg>
-<div id="carte" role="region" aria-label="Carte des caméras de Grenoble et Saint-Martin-d'Hères"></div>
+<div id="carte" role="region" aria-label="Carte des caméras"></div>
 
 <div class="cadre" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
 <header class="bar" id="bandeau">
   <h1 class="logo" aria-label="Angle Mort"><span class="contre" aria-hidden="true">ANGLE<br>MORT</span><span class="encre" aria-hidden="true">ANGLE<br>MORT</span></h1>
-  <p class="compteur" id="compteur" hidden><b class="num" id="total"></b>caméras relevées <br>Grenoble · SMH</p>
+  <p class="compteur" id="compteur" hidden><b class="num" id="total"></b>caméras connues <br><span id="compteur-ville"></span></p>
 </header>
 
 <div class="haut" id="haut">
@@ -76,7 +76,7 @@
       <label class="reglage filtre"><svg viewBox="0 0 40 40" class="scene mini" aria-hidden="true"><path class="z plein" d="M15 8a12 12 0 0 1 5 1.1A12 12 0 1 1 20 30.900A12 12 0 1 1 15 8z"/></svg><span><b>Fondre les zones</b><small>Un seul rose là où plusieurs caméras se croisent.</small></span><input type="checkbox" role="switch" data-reglage="fondues"></label>
       <fieldset class="reglage colonne" data-choix="zones"><legend>Dessin des zones</legend><small>« Contour » laisse voir toute la rue.</small><div class="segments"><label><input type="radio" name="r-zones" value="contours" data-reglage="zones"><span>Contour</span></label><label><input type="radio" name="r-zones" value="douces" data-reglage="zones"><span>Douces</span></label><label><input type="radio" name="r-zones" value="normales" data-reglage="zones"><span>Normales</span></label><label><input type="radio" name="r-zones" value="fortes" data-reglage="zones"><span>Fortes</span></label></div></fieldset>
       <label class="reglage filtre"><svg viewBox="0 0 40 40" class="scene mini" aria-hidden="true"><circle class="z" cx="20" cy="20" r="15"/><circle class="t grosse" cx="20" cy="20" r="15"/></svg><span><b>Zones prudentes</b><small>Quand on ne sait pas où la caméra regarde.</small></span><input type="checkbox" role="switch" data-reglage="prudentes"></label>
-      <label class="reglage filtre"><svg viewBox="0 0 40 40" class="scene mini" aria-hidden="true"><g class="oeil doute"><circle cx="20" cy="20" r="11"/><circle class="point" cx="20" cy="20" r="4"/></g></svg><span><b>Caméras peut-être à l'intérieur</b></span><input type="checkbox" role="switch" data-reglage="interieures"></label>
+      <label class="reglage filtre"><svg viewBox="0 0 40 40" class="scene mini" aria-hidden="true"><g class="oeil doute"><circle cx="20" cy="20" r="11"/><circle class="point" cx="20" cy="20" r="4"/></g></svg><span><b>Caméras incertaines</b><small>Peut-être à l'intérieur, ou disparues.</small></span><input type="checkbox" role="switch" data-reglage="interieures"></label>
       <p class="donnees">Masquer une caméra ne l'éteint pas : le témoin et les trajets les comptent toujours toutes.</p>
     </div>
     <div class="groupe"><h3>Repères</h3>
@@ -99,9 +99,9 @@
       <li><svg viewBox="0 0 96 64" class="scene" aria-hidden="true"><path class="z plein" d="M20 32L88 8v48z"/><use href="icons.svg#cam-fixe" x="2" y="14" width="34" height="34"/></svg><div><b>Couleur pleine : on sait où elle regarde</b><p>La direction de la caméra a été relevée. C'est la zone la plus fiable.</p></div></li>
       <li id="legende-modele"><svg viewBox="0 0 96 64" class="scene" aria-hidden="true"><circle class="z" cx="48" cy="32" r="29"/><circle class="t fine" cx="48" cy="32" r="29"/><use href="icons.svg#cam-dome" x="31" y="15" width="34" height="34"/></svg><div><b>Petits points : on connaît son modèle</b><p>On sait jusqu'où elle voit, pas de quel côté.</p></div></li>
       <li><svg viewBox="0 0 96 64" class="scene" aria-hidden="true"><circle class="z" cx="48" cy="32" r="29"/><circle class="t grosse" cx="48" cy="32" r="29"/><use href="icons.svg#cam-inconnue" x="31" y="15" width="34" height="34"/></svg><div><b>Gros points : on ne sait pas</b><p>Par prudence, l'app compte tout ce qu'elle pourrait voir autour d'elle. C'est souvent trop grand, jamais trop petit exprès.</p></div></li>
-      <li><svg viewBox="0 0 96 64" class="scene" aria-hidden="true"><g class="oeil"><path class="bec" d="M28 10l9 13H19z"/><circle cx="28" cy="32" r="11"/><circle class="iris" cx="28" cy="32" r="5"/></g><g class="oeil doute"><circle cx="70" cy="32" r="11"/><circle class="point" cx="70" cy="32" r="4"/></g></svg><div><b>L'œil : une caméra</b><p>Le bec montre où elle regarde. Blanc, elle est peut-être à l'intérieur : personne ne l'a précisé.</p></div></li>
+      <li><svg viewBox="0 0 96 64" class="scene" aria-hidden="true"><g class="oeil"><path class="bec" d="M28 10l9 13H19z"/><circle cx="28" cy="32" r="11"/><circle class="iris" cx="28" cy="32" r="5"/></g><g class="oeil doute"><circle cx="70" cy="32" r="11"/><circle class="point" cx="70" cy="32" r="4"/></g></svg><div><b>L'œil : une caméra</b><p>Le bec montre où elle regarde. Blanc, on n'est pas sûr : elle est peut-être à l'intérieur, peut-être disparue, ou placée à peu près.</p></div></li>
       <li><svg viewBox="0 0 96 64" class="scene" aria-hidden="true"><path class="route" d="M8 50c20 0 16-34 40-34"/><path class="route filmee" d="M48 16c18 0 18 22 40 22"/></svg><div><b>Ton trajet, puis la partie filmée</b><p>La couleur du trajet change là où une caméra connue te voit.</p></div></li>
-      <li><svg viewBox="0 0 96 64" class="scene" aria-hidden="true"><path class="pate" d="M6 6h34v20H6zM52 6h38v20H52zM6 38h34v20H6zM52 38h38v20H52z"/><path class="voile" d="M48 0h48v64H48z"/></svg><div><b>Zone assombrie : pas relevée</b><p>Hors de Grenoble et Saint-Martin-d'Hères, l'app ne sait rien. Pas de couleur ne veut pas dire pas de caméra.</p></div></li>
+      <li><svg viewBox="0 0 96 64" class="scene" aria-hidden="true"><path class="pate" d="M6 6h34v20H6zM52 6h38v20H52zM6 38h34v20H6zM52 38h38v20H52z"/><path class="voile" d="M48 0h48v64H48z"/></svg><div><b>Zone assombrie : pas relevée</b><p>Hors de <span id="legende-ville">ta ville</span>, l'app ne sait rien. Pas de couleur ne veut pas dire pas de caméra.</p></div></li>
     </ul>
     <p class="donnees">Les portées sont estimées, pas mesurées. Une caméra peut voir plus loin, et toutes ne sont pas relevées.</p>
   </section>
@@ -122,6 +122,9 @@
     <div class="entete">
       <button class="rond" data-fermer aria-label="Revenir à Moi"><svg class="ico" aria-hidden="true"><use href="icons.svg#retour"/></svg></button>
       <div><h2 tabindex="-1">Réglages</h2><p class="sous">Gardés sur ce téléphone.</p></div>
+    </div>
+    <div class="groupe"><h3>Ville</h3>
+      <fieldset class="reglage colonne" data-choix="ville"><legend class="sr">Ville</legend><small>Grenoble avec Saint-Martin-d'Hères, Lyon avec Villeurbanne. L'app se recharge quand tu changes.</small><div class="segments"><label><input type="radio" name="r-ville" value="grenoble" data-reglage="ville"><span>Grenoble</span></label><label><input type="radio" name="r-ville" value="lyon" data-reglage="ville"><span>Lyon</span></label><label><input type="radio" name="r-ville" value="montelimar" data-reglage="ville"><span>Montélimar</span></label></div></fieldset>
     </div>
     <div class="groupe"><h3>Apparence</h3>
       <fieldset class="reglage colonne" data-choix="theme"><legend>Thème</legend><div class="segments"><label><input type="radio" name="r-theme" value="auto" data-reglage="theme"><span>Auto</span></label><label><input type="radio" name="r-theme" value="clair" data-reglage="theme"><span>Clair</span></label><label><input type="radio" name="r-theme" value="sombre" data-reglage="theme"><span>Sombre</span></label></div></fieldset>
@@ -269,7 +272,7 @@
       <button class="rond" data-fermer aria-label="Fermer le compte"><svg class="ico" aria-hidden="true"><use href="icons.svg#fermer"/></svg></button>
     </div>
     <nav class="liens" aria-label="Autres écrans">
-      <button id="vers-reglages"><svg class="ico" aria-hidden="true"><use href="icons.svg#reglages"/></svg><span><b>Réglages</b><small>Thème, couleurs, alertes</small></span><svg class="ico fin" aria-hidden="true"><use href="icons.svg#suivant"/></svg></button>
+      <button id="vers-reglages"><svg class="ico" aria-hidden="true"><use href="icons.svg#reglages"/></svg><span><b>Réglages</b><small>Ville, thème, couleurs, alertes</small></span><svg class="ico fin" aria-hidden="true"><use href="icons.svg#suivant"/></svg></button>
       <button id="vers-legende"><svg class="ico" aria-hidden="true"><use href="icons.svg#legende"/></svg><span><b>Comprendre la carte</b><small>Couleurs, points et symboles</small></span><svg class="ico fin" aria-hidden="true"><use href="icons.svg#suivant"/></svg></button>
       <button id="vers-pro" hidden><svg class="ico" aria-hidden="true"><use href="icons.svg#etoile"/></svg><span><b>Angle Mort Pro</b><small id="vers-pro-detail">Sans encart sponsor</small></span><svg class="ico fin" aria-hidden="true"><use href="icons.svg#suivant"/></svg></button>
     </nav>
@@ -373,6 +376,7 @@
   <div class="jauge" id="jauge" aria-hidden="true"><i></i></div>
   <p id="panne-texte">Les caméras arrivent.</p>
   <button class="bouton" id="reessayer" hidden>Réessayer</button>
+  <button class="bouton" id="retour-grenoble" hidden>Revenir à Grenoble</button>
 </section>
 
 <script type="module" src="/src/main.ts"></script>

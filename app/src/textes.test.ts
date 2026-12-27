@@ -81,3 +81,26 @@ test("le témoin dit ce qu'il sait, au singulier comme au pluriel, sans rien pro
   expect(t.etatLieu("libre", 0).join("")).toMatch(/personne n'a relevées/);
   expect(t.etatLieu("filme", 2).join("")).toBe("Filmé par 2 caméras connues.");
 });
+
+test("une relevée ancienne est dite peut-être disparue, sauf si un membre l'a vue", () => {
+  expect(t.doute(camera({ presence_sure: true }))).toBeNull();
+  expect(t.doute(camera({ presence_sure: false }))).toMatch(/^Peut-être disparue/);
+  expect(t.doute(camera({ presence_sure: false, statut: "verifiee" }))).toBeNull();
+  expect(t.doute(camera({ presence_sure: false, exterieur_sur: false }))).toMatch(/disparue.*intérieur/);
+});
+
+test("une adresse déclarée dit combien de caméras y sont autorisées", () => {
+  const site = (c: Partial<Camera>) => camera({ source: "raa", type: "inconnu", direction: null, support: null, confiance_position: "site", ...c });
+  expect(t.typeCamera(site({ nombre: 3 }))).toBe("3 caméras autorisées");
+  expect(t.typeCamera(site({ nombre: 1 }))).toBe("1 caméra autorisée");
+  expect(t.typeCamera(site({}))).toBe("1 caméra autorisée");
+  expect(t.typeCamera(site({ nombre: null }))).toBe("Caméras autorisées");
+  expect(t.origine(site({ nombre: 3 }), null, false).texte).toMatch(/des caméras.*Aucune zone/);
+  expect(t.details(site({ adresse: "2 rue Vicat", operateur: "Tabac Vicat", nombre: null })))
+    .toEqual([["Adresse", "2 rue Vicat"], ["Lieu", "Tabac Vicat"], ["Nombre", "non précisé"]]);
+});
+
+test("l'adresse ne s'affiche que si on la connaît", () => {
+  expect(t.details(camera({ adresse: "2 rue Vicat" }))[0]).toEqual(["Adresse", "2 rue Vicat"]);
+  for (const c of [camera(), camera({ adresse: null })]) expect(t.details(c).map(([nom]) => nom)).toEqual(["Direction", "Support", "Opérateur"]);
+});

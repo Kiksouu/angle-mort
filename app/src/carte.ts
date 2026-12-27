@@ -11,12 +11,12 @@ import { Fondeur } from "./fondeur";
 import { distance, versLonLat, versXY } from "./geo";
 import liberty from "./liberty.json";
 import { marges } from "./marges";
-import type { LonLat, Zone } from "./paquet";
+import { incertaine, type LonLat, type Zone } from "./paquet";
 import type { Valeurs } from "./reglages";
 import { EXPRESSION_IMAGE, filtreReperes, familleDe, genreDe, nomRepere } from "./reperes";
 import type { FicheCamera, Ville } from "./ville";
+import { VILLE } from "./villes";
 
-const CENTRE: LonLat = [5.7276, 45.1906];
 const TOUCHER_PX = 10;
 const MENTIONS_MS = 8000;
 const FONTE_MS = 800;
@@ -85,7 +85,7 @@ export class Carte {
     this.map.setPaintProperty("cameras-oeil", "icon-opacity", camera);
     this.map.setLayoutProperty("building-3d", "visibility", this.relief ? "visible" : "none");
     this.map.setFilter("lieux", filtreReperes(this.aspect, this.aspect.densite));
-    const interieures = [...this.ville.fiches.values()].filter((f) => !f.camera.exterieur_sur).map((f) => f.camera.id);
+    const interieures = [...this.ville.fiches.values()].filter((f) => incertaine(f.camera)).map((f) => f.camera.id);
     const { points, champs } = couches(this.aspect, this.seule, interieures);
     const montrer = (couche: string, visible: boolean) => this.map.setLayoutProperty(couche, "visibility", visible ? "visible" : "none");
     for (const couche of ["cameras", "cameras-oeil"]) {
@@ -192,7 +192,7 @@ export class Carte {
     const map = new maplibregl.Map({
       container: conteneur,
       style: styleRiso(liberty as StyleSpecification, encre),
-      center: CENTRE,
+      center: VILLE.centre,
       zoom: 15.6,
       minZoom: 11,
       attributionControl: false,
@@ -399,7 +399,7 @@ function ajouterCouches(map: maplibregl.Map, ville: Ville, encre: Encre): void {
     layout: { "text-field": ["get", "texte"], "text-font": ["Noto Sans Bold"], "text-size": 13, "text-offset": [0, -1.1], "text-allow-overlap": true },
     paint: { "text-color": encre.nuit, "text-halo-color": encre.papier, "text-halo-width": 3, "text-halo-blur": 0.5 } });
 
-  // De loin un point, de près un œil tourné du côté où elle regarde. Blanc : dehors ou pas, on n'est pas sûr.
+  // De loin un point, de près un œil tourné du côté où elle regarde. Blanc : on n'est pas sûr qu'elle filme ici.
   map.addLayer({ id: "cameras", type: "circle", source: "cameras", maxzoom: 16,
     paint: {
       "circle-radius": zoom(13, 1.8, 16, 5.2),
@@ -443,7 +443,7 @@ const pointsCameras = (ville: Ville): Feature[] =>
   [...ville.fiches.values()].map(({ camera, point: p, zone }) =>
     point(p, {
       id: camera.id,
-      sure: camera.exterieur_sur && zone !== null,
+      sure: !incertaine(camera) && zone !== null,
       // Un cap seulement si la zone en tient compte : une direction jugée fausse ne doit pas se voir.
       ...(zone?.angle_deg != null && camera.direction !== null && { cap: camera.direction }),
     }));

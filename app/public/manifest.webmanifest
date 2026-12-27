@@ -1,7 +1,7 @@
 {
   "name": "Angle Mort",
   "short_name": "Angle Mort",
-  "description": "Les caméras de Grenoble et Saint-Martin-d'Hères, et comment les éviter à pied.",
+  "description": "Les caméras de Grenoble, Lyon et Montélimar, et comment les éviter à pied.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

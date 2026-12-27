@@ -1,5 +1,6 @@
 // Lecture du paquet de données construit chaque nuit (pipeline/README.md).
 import type { FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
+import { VILLE, type VilleProposee } from "./villes";
 
 export type LonLat = [number, number];
 export type TypeCamera = "fixe" | "dome" | "rotative" | "panoramique" | "inconnu";
@@ -16,7 +17,18 @@ export interface Camera {
   statut: string;
   confiance_position: "point" | "site";
   exterieur_sur: boolean;
+  /** Ces trois champs manquent dans les anciens paquets. Faux : relevée il y a longtemps, à vérifier. */
+  presence_sure?: boolean;
+  adresse?: string | null;
+  /** Caméras autorisées dehors à cette adresse, null si ce n'est pas précisé. */
+  nombre?: number | null;
 }
+
+/** Peut-être enlevée depuis. Un membre qui l'a vue lève le doute. */
+export const disparue = (c: Camera): boolean => c.presence_sure === false && c.statut !== "verifiee";
+
+/** Peut-être à l'intérieur, ou peut-être plus là. */
+export const incertaine = (c: Camera): boolean => !c.exterieur_sur || disparue(c);
 
 export interface Zone {
   id: string;
@@ -55,13 +67,18 @@ export interface Paquet {
 }
 
 /** Dans l'app Android les écrans sont embarqués, mais les données viennent toujours du site. */
-export const ADRESSE_PAQUET: string = import.meta.env.VITE_PAQUET || `${import.meta.env.BASE_URL}paquet`;
+const RACINE: string = import.meta.env.VITE_PAQUET || `${import.meta.env.BASE_URL}paquet`;
+
+export const adressePaquet = ({ dossier }: Pick<VilleProposee, "dossier">, racine = RACINE): string => (dossier ? `${racine}/${dossier}` : racine);
+export const ADRESSE_PAQUET = adressePaquet(VILLE);
 
 const FORMAT = 3;
+/** Son absence veut dire que la ville n'a encore rien publié. */
+const DERNIER = "dernier.json";
 const FICHIERS = ["cameras.geojson", "zones.geojson", "reseau.json", "non_couvertes.geojson", "lieux.json", "contour.geojson"];
 
 export class ErreurPaquet extends Error {
-  constructor(readonly raison: "reseau" | "format" | "incomplet") {
+  constructor(readonly raison: "reseau" | "absent" | "format" | "incomplet") {
     super(`paquet illisible : ${raison}`);
   }
 }
@@ -96,6 +113,7 @@ export async function chargerPaquet(base: string, options: Options = {}): Promis
     let recus = 0;
     let total = Infinity;
     const json = async (nom: string, requete?: RequestInit) => {
+      let absent = false;
       try {
         const reponse = await lire(`${base}/${nom}`, { ...requete, signal: arret.signal });
         if (reponse.ok) {
@@ -106,13 +124,14 @@ export async function chargerPaquet(base: string, options: Options = {}): Promis
           });
           return JSON.parse(texte);
         }
+        absent = reponse.status === 404 && nom === DERNIER;
       } catch {
         // Réseau coupé ou contenu illisible : même conséquence pour l'utilisateur.
       }
-      throw new ErreurPaquet("reseau");
+      throw new ErreurPaquet(absent ? "absent" : "reseau");
     };
 
-    const manifest: Manifest = await json("dernier.json", { cache: "no-cache" });
+    const manifest: Manifest = await json(DERNIER, { cache: "no-cache" });
     if (manifest.format !== FORMAT) throw new ErreurPaquet("format");
     recus = 0;
     total = manifest.octets;

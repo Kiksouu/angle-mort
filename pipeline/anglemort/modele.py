@@ -23,3 +23,8 @@ class Camera:
     statut: Statut = "a_confirmer"
     confiance_position: ConfiancePosition = "point"
     exterieur_sur: bool = True
+    # Faux : relevée il y a longtemps, et OpenStreetMap demande de vérifier qu'elle est toujours là.
+    presence_sure: bool = True
+    # Pour une implantation déclarée : son adresse, et combien de caméras y sont autorisées dehors (None : non précisé).
+    adresse: str | None = None
+    nombre: int | None = 1

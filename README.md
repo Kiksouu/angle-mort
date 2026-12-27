@@ -1,7 +1,7 @@
 # Angle Mort
 
-Les caméras de surveillance de Grenoble et Saint-Martin-d'Hères, ce que chacune peut voir, et
-comment aller d'un point à un autre en étant filmé le moins possible.
+Les caméras de surveillance de Grenoble et Saint-Martin-d'Hères, de Lyon et Villeurbanne, et de
+Montélimar, ce que chacune peut voir, et comment aller d'un point à un autre en étant filmé le moins possible.
 
 - **Les trajets, ta position et tes recherches ne quittent pas ton téléphone.** Sans compte, l'app ne
   contacte que son propre site et le fond de carte d'[OpenFreeMap](https://openfreemap.org), qui voit
@@ -33,6 +33,7 @@ Essais sur les vraies données, après `npm run build` :
 
 ```
 PAQUET=../dist/paquet/<version> npx vitest run --config outils/vitest.config.ts
+VILLE=lyon PAQUET=../dist/paquet/lyon/<version> npx vitest run --config outils/vitest.config.ts
 node outils/essai.mjs <adresse de l'app> captures <partie>
 ```
 
@@ -42,7 +43,14 @@ Deux workflows publient sur la branche `gh-pages` : `app.yml` à chaque changeme
 `paquet-nocturne.yml` chaque nuit. Chacun garde ce que l'autre a publié. Lancer d'abord le paquet
 nocturne : sans données, l'app affiche un écran de panne.
 
-Données © contributeurs OpenStreetMap, sous licence ODbL.
+Grenoble est dans `paquet/`, les autres villes dans `paquet/lyon/` et `paquet/montelimar/`. Une ville dont
+la construction échoue garde son dernier bon paquet, et le lancement est marqué en échec.
+
+Ajouter une ville : `pipeline/config/villes.toml`, `app/src/villes.ts`, la matrice et la purge de
+`paquet-nocturne.yml`, et une migration du serveur (limites et import).
+
+Données © contributeurs OpenStreetMap, sous licence ODbL. Lieux déclarés : arrêtés de vidéoprotection
+des préfectures de l'Isère, du Rhône et de la Drôme.
 
 ## Membres
 
@@ -60,7 +68,7 @@ npm test
 
 Pour ouvrir les comptes sur un projet Supabase :
 
-1. Appliquer `serveur/supabase/migrations`, puis lancer une fois `select prive.importer_osm();`.
+1. Appliquer dans l'ordre `serveur/supabase/migrations`, puis lancer une fois `select prive.importer_osm();`.
 2. Authentification : confirmation par e-mail désactivée, changement d'e-mail sécurisé activé, mot de passe
    de 10 signes au moins, connexions anonymes et par service tiers désactivées. Ne pas envoyer
    `config.jsonc`, réglé pour les essais.

@@ -17,6 +17,17 @@ jobs:
   construire:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    # Chaque ville à part : une panne ou une baisse de données chez l'une ne retient pas les autres.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ville: grenoble, dossier: . }
+          - { ville: lyon, dossier: lyon }
+          - { ville: montelimar, dossier: montelimar }
+    env:
+      VILLE: ${{ matrix.ville }}
+      DOSSIER: ${{ matrix.dossier }}
     steps:
       - uses: actions/checkout@v4
 
@@ -31,19 +42,24 @@ jobs:
       # Le site déjà publié sert de référence au garde-fou, et l'app qu'il contient est conservée.
       - run: bash tools/restaurer-site.sh
 
-      # Un échec arrête le travail ici : le dernier bon paquet reste en ligne.
+      # À part du site : seule la nouvelle version de cette ville sera transmise, jamais une copie des autres.
+      - run: |
+          mkdir -p "nouveau/$DOSSIER"
+          if [ -f "dist/paquet/$DOSSIER/dernier.json" ]; then cp "dist/paquet/$DOSSIER/dernier.json" "nouveau/$DOSSIER/"; fi
+
+      # Un échec arrête cette ville ici : son dernier bon paquet reste en ligne.
       # Les serveurs OpenStreetMap saturent souvent : trois essais espacés, chacun reprend le cache du précédent.
       - run: |
           for essai in 1 2 3; do
-            python -m anglemort construire --sortie dist/paquet ${{ inputs.accepter_baisse && '--accepter-baisse' || '' }} && exit 0
+            python -m anglemort construire --ville "$VILLE" --sortie "nouveau/$DOSSIER" ${{ inputs.accepter_baisse && '--accepter-baisse' || '' }} && exit 0
             [ "$essai" = 3 ] || sleep 600
           done
           exit 1
 
       - uses: actions/upload-artifact@v4
         with:
-          name: paquet
-          path: dist/paquet
+          name: paquet-${{ matrix.ville }}
+          path: nouveau
           retention-days: 1
 
   # Un projet Supabase gratuit s'endort après une semaine sans visite. À part : s'il est en panne,
@@ -62,6 +78,8 @@ jobs:
   # À part, car la construction dure : seule cette étape courte fait attendre une publication de l'app.
   publier:
     needs: construire
+    # Même si une ville a échoué : les autres sortent, et le lancement reste marqué en échec.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -70,15 +88,27 @@ jobs:
       - uses: actions/checkout@v4
 
       # L'app a pu être publiée pendant la construction : on repart du site tel qu'il est maintenant.
-      - run: bash tools/restaurer-site.sh && rm -rf dist/paquet
+      - run: bash tools/restaurer-site.sh
 
       - uses: actions/download-artifact@v4
         with:
-          name: paquet
-          path: dist/paquet
+          pattern: paquet-*
+          merge-multiple: true
+          path: nouveau
 
-      - name: Garder les 7 dernières versions
-        run: ls -d dist/paquet/*/ | sort | head -n -7 | xargs -r rm -r
+      # S'ajoute au site : une ville sans nouveau paquet garde celui qui est en ligne. Aucune ville : on s'arrête là.
+      - run: |
+          [ -n "$(ls nouveau)" ]
+          mkdir -p dist/paquet
+          cp -r nouveau/. dist/paquet/
+
+      # Les versions commencent par l'année : les dossiers des villes ne sont pas concernés.
+      - name: Garder les dernières versions, 7 pour Grenoble et 3 ailleurs
+        run: |
+          garder() { if [ -d "$1" ]; then ls -d "$1"/2*/ | sort | head -n "-$2" | xargs -r rm -r; fi; }
+          garder dist/paquet 7
+          garder dist/paquet/lyon 3
+          garder dist/paquet/montelimar 3
 
       - uses: peaceiris/actions-gh-pages@v4
         with:

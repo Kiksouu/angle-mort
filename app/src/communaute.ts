@@ -1,6 +1,6 @@
 // Les écrans des membres : compte, votes et commentaires d'une fiche, ajout, correction, modération.
 import type { Carte } from "./carte";
-import { type Contributions, fusionner } from "./contributions";
+import { type Contributions, deLaVille, fusionner } from "./contributions";
 import { ADRESSE_PAQUET, type Camera, type LonLat, type Paquet, type TypeCamera } from "./paquet";
 import { reduire } from "./photo";
 import type { EtatPosition } from "./position";
@@ -183,7 +183,7 @@ export class Communaute {
   /** Télécharge ce qu'ont fait les membres et le fond dans la carte. */
   private async actualiser(): Promise<void> {
     const { epoque } = this;
-    const recues = await this.serveur!.contributions();
+    const recues = deLaVille(await this.serveur!.contributions(), this.ville);
     if (recues.ajouts.length || recues.corrections.length) await this.chargerBatiments();
     if (epoque !== this.epoque) return;
     this.contributions = recues;
@@ -601,7 +601,7 @@ export class Communaute {
         // Une décision s'annule et rend la main aux votes ; un vote se contredit par une décision.
         ["Rétablir", "bleu", () => s.moderer("camera", c.id, c.par_moderateur ? "votes" : "verifiee")],
       ]);
-      e.querySelector(".ligne")!.prepend(bouton("Voir", "bouton contour", () => this.carte.cadrer([[c.lon, c.lat]])));
+      if (dansLaVille(this.ville, [c.lon, c.lat])) e.querySelector(".ligne")!.prepend(bouton("Voir", "bouton contour", () => this.carte.cadrer([[c.lon, c.lat]])));
       return e;
     });
     const appliquees = file.appliquees.map((p) =>

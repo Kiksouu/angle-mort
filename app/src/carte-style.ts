@@ -2,6 +2,7 @@
 import type { ExpressionSpecification, LayerSpecification, LineLayerSpecification, StyleSpecification } from "maplibre-gl";
 import type { Encre } from "./encres";
 import type { Valeurs } from "./reglages";
+import { VILLE } from "./villes";
 
 // Les lieux d'origine sont redessinés par reperes.ts, avec les icônes de l'app.
 const RETIREES = /^(natural_earth|poi_.*)$/;
@@ -19,7 +20,7 @@ const LARGEURS: [RegExp, metres: number, deLoin: [zoom: number, pixels: number][
   [/pietonne/, 6, [[13.5, 0], [14, 2]]],
   [/service/, 4, [[14.5, 0]]],
 ];
-const PIXELS_PAR_METRE = (512 / 40075016.686) / Math.cos((45.19 * Math.PI) / 180);
+const PIXELS_PAR_METRE = (512 / 40075016.686) / Math.cos((VILLE.latitude * Math.PI) / 180);
 
 /** Entre 16 et 22, la base 2 suit exactement l'échelle de la carte : la rue garde sa taille au sol. */
 function largeurRue(id: string): unknown[] | null {

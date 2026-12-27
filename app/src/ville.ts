@@ -39,6 +39,10 @@ export function preparer(paquet: Paquet): Ville {
   };
 }
 
+/** Une adresse déclarée en préfecture compte pour toutes ses caméras, pour une seule si leur nombre n'est pas précisé. */
+export const compterCameras = (fiches: Iterable<FicheCamera>): number =>
+  [...fiches].reduce((total, { camera }) => total + (camera.nombre ?? 1), 0);
+
 /** Au-delà, les caméras n'ont pas toutes été relevées : l'app ne peut rien affirmer. */
 export const dansLaVille = (ville: Ville, lieu: LonLat): boolean =>
   ville.releve.some((polygone) => dansPolygone(versXY(lieu), polygone));
