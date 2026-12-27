@@ -15,6 +15,8 @@ URLS_OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.pr
 USER_AGENT = "angle-mort-pipeline/1.0"
 EXTERIEUR = {"outdoor", "public", "traffic", "indoor;outdoor", "indoor/outdoor"}
 TYPES = {"fixed": "fixe", "dome": "dome", "panning": "rotative", "panorama": "panoramique"}
+# Caméra démontée ou en panne, dont la fiche garde parfois surveillance:type=camera.
+HORS_SERVICE = {f"{etat}:man_made" for etat in ("disused", "abandoned", "removed", "demolished")}
 SUPPORTS = {"wall": "mur", "pole": "poteau", "street_lamp": "lampadaire", "traffic_signals": "feu"}
 
 CARDINAUX = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split()
@@ -72,7 +74,7 @@ def cameras_depuis_overpass(reponse: dict) -> list[Camera]:
         tags = element.get("tags", {})
         # Tag absent ou inconnu (« private », « yes ») : on ne sait pas si la caméra est dehors, donc signalée comme telle.
         lieu = tags.get("surveillance")
-        if lieu == "indoor" or tags.get("surveillance:type") == "guard":
+        if lieu == "indoor" or tags.get("surveillance:type") == "guard" or HORS_SERVICE & tags.keys():
             continue
         position = element if "lon" in element else element["center"]
         support = tags.get("camera:mount")

@@ -1,6 +1,6 @@
 """Lieux autorisés à filmer, d'après les arrêtés de vidéoprotection des recueils des préfectures.
 
-Attrap (La Quadrature du Net) indexe les recueils ; les PDF viennent des sites des préfectures.
+Attrap (La Quadrature du Net) indexe une partie des recueils depuis 2024 ; les sites des préfectures listent les autres.
 Les noms de personnes que citent les arrêtés ne sont jamais gardés.
 """
 
@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, fields
 from datetime import date
 from pathlib import Path
+from urllib.parse import urljoin
 
 import requests
 
@@ -21,6 +22,10 @@ from .osm import USER_AGENT, ErreurSource
 ATTRAP = "https://attrap.fr/api/v1/search"
 GEOCODEUR = "https://data.geopf.fr/geocodage/search"
 RAA_26 = "https://www.drome.gouv.fr/raa-recueils-des-actes-administratifs"
+RAA_38 = "https://www.isere.gouv.fr/Publications/RAA-Recueil-des-actes-administratifs"
+RAA_69 = "https://www.rhone.gouv.fr/Publications/Recueil-des-actes-administratifs-du-Rhone-RAA"
+# Chaque préfecture a sa propre numérotation.
+FICHIER = re.compile(r"//([^/]+)/.*telechargement/(\d+)/")
 PREFECTURES = {"pref26": "26", "pref38": "38", "pref69": "69"}
 # Une autorisation vaut cinq ans.
 VALIDITE_ANS = 5
@@ -38,9 +43,13 @@ AUTORISATION_69 = re.compile(r"Le fonctionnement du système de (vidéoprotectio
 EXTERIEURES = re.compile(NOMBRE + r" caméras?(?:[- ]nomades?)? extérieures?", re.I)
 VOIE_PUBLIQUE = re.compile(NOMBRE + r" caméras?(?:[- ]nomades?)? (?:visionnant|filmant|de|sur) (?:la )?voie publique", re.I)
 # Isère : « établissement « X » situé 4 rue Y à GRENOBLE, un système… »
-SITUE_38 = re.compile(r"(?:établissement|périmètre du) (?:« ?)?([^»]{2,120}?)(?: ?»)? (?:situé|sis)e?s? (?:àà )?(.{3,160}?) (?:à|À) ([A-ZÉÈÀÂÎÔ][^,.;]{2,45}?)(?=,| un système| le système| conformément)", re.I)
+SITUE_38 = re.compile(r"(?:établissement|périmètre du) (?:« ?)?([^»]{2,120}?)(?: ?» ?| )(?:situé|sis)e?s? (?:àà )?(.{3,160}?) (?:à|À) ([A-ZÉÈÀÂÎÔ][^,.;]{2,45}?)(?=,| un système| le système| conformément)", re.I)
 # Rhône : « situé 2 rue Grolée à Lyon 2ème (69002) »
 SITUE_69 = re.compile(r"vidéoprotection,? ?(?:situé|sis)e?s? (.{3,220}?) (?:à|À) ([^,;()]{2,45}?) ?\((\d{5})\)", re.I)
+# Rhône jusqu'en janvier 2025 : seule la demande donne le lieu, « représentant l'établissement CCF situé 1 place X
+# 69002 LYON en vue d'obtenir l'autorisation… », puis parfois « pour l'établissement situé… » si c'est le siège.
+ICI_69 = r"(?:situé|sis)e?s? ([^;]{3,160}?)[ ,–-]+(69\d{3}) ([A-ZÀ-Ý][^,;]{2,45}?)"
+DEMANDE_69 = re.compile(rf"représentant (?:l['’]établissement |l[ae] |l['’])?([^;]{{2,90}}?),? ?{ICI_69},? (?:en )?vue [^;]*?vid[ée]oprotection ?([^;]*)", re.I)
 # Drôme : « (soit 2 caméras extérieures) au sein de l'agence bancaire située 2 rue X – 26200 VILLE » ;
 # les arrêtés récents ne donnent les nombres qu'à l'article 2.
 ARTICLES_26 = re.compile(r"Article 1(?:er)? ?: (?P<un>.{0,1500}?)Article 2 ?: (?P<deux>.{0,400})", re.I)
@@ -53,6 +62,9 @@ ADRESSE_26 = re.compile(r"(.{3,160}?)[ –-]+(\d{5}) ([A-ZÀ-Ý’' -]{2,45})")
 PERSONNE = re.compile(r"\b(?:monsieur|madame|mme|mr?\.)(?!\w)|\bEI\b", re.I)
 # Une fête foraine ou un festival reçoivent une autorisation de quelques jours.
 DURABLE = re.compile(r"(?:durée|période) de (?:cinq|5)\b", re.I)
+
+# L'adresse d'un refuge pour femmes victimes de violences doit rester secrète, même si un arrêté la publie.
+REFUGE = re.compile(r"\b(?:sos|solidarité|solidarite)[ -]femmes?\b|femmes? victimes|violences? conjugales?", re.I)
 
 
 @dataclass(frozen=True)
@@ -72,12 +84,15 @@ class Declaration:
     lon: float | None = None
     geo_score: float | None = None
 
+    def valable(self, jour: date) -> bool:
+        return f"{int(self.date[:4]) + VALIDITE_ANS}{self.date[4:]}" >= jour.isoformat()
+
 
 def actes(texte: str) -> dict[str, tuple[str, str]]:
     """Découpe un recueil d'après le pied de page : numéro de l'acte → titre, texte."""
     trouves: dict[str, tuple[str, str]] = {}
     for page in texte.split("\f"):
-        page = " ".join(page.split())
+        page = " ".join(page.split()).replace("(s)", "s")
         if pied := ACTE.search(page):
             titre, avant = trouves.get(pied[1], (pied[2], ""))
             trouves[pied[1]] = (titre, f"{avant} {page}")
@@ -98,12 +113,14 @@ def lire_acte(numero: str, titre: str, texte: str, url: str) -> Declaration | No
     elif lieu := SITUE_69.search(corps):
         adresse, commune = lieu[1], f"{lieu[3]} {re.sub(r' \d+(er|e|ème).*', '', lieu[2])}"
         site = _site_du_titre(titre)
+    elif lieu := numero.startswith("69") and _lieu_de_la_demande(corps, texte):
+        site, adresse, commune = lieu
     else:
         return None
-    dossier = re.search(r"\b((?:19|20)\d{2}/?\d{4}|NP\d{7})\b", f"{titre} {texte}")
+    dossier = re.search(r"\bDossier (\d\d[-pP]-?\d+|20\d{6})\b", texte) or re.search(r"\b((?:19|20)\d{2}/?\d{4}|NP\d{7})\b", f"{titre} {texte}")
     return Declaration(
         act_id=numero,
-        dossier=dossier[1].replace("/", "") if dossier else numero,
+        dossier=re.sub(r"[/-]", "", dossier[1]).upper() if dossier else numero,
         date=numero[3:13],
         site="" if PERSONNE.search(site) else site.strip(" -–"),
         adresse=adresse.strip(" ,"),
@@ -113,6 +130,18 @@ def lire_acte(numero: str, titre: str, texte: str, url: str) -> Declaration | No
         url=url,
         kind="voie_publique" if voie_publique else "exterieure",
     )
+
+
+def _lieu_de_la_demande(corps: str, texte: str) -> tuple[str, str, str] | None:
+    """None quand les caméras sont ailleurs qu'à l'adresse du demandeur : liste en annexe, bus, siège…"""
+    demande = DEMANDE_69.search(texte)
+    if not demande or "annexe" in corps:
+        return None
+    site, *ici, ailleurs = demande.groups()
+    if ailleurs:
+        lieu = re.search(rf"{ICI_69} *$", ailleurs, re.I)
+        ici = lieu.groups() if lieu else None
+    return (re.sub(r" dont le siège.*", "", site), ici[0], f"{ici[1]} {ici[2]}") if ici else None
 
 
 def lire_acte_26(numero: str, titre: str, texte: str, url: str) -> Declaration | None:
@@ -197,7 +226,7 @@ def lire_recueil(texte: str, url: str) -> list[Declaration]:
         pied = ACTE.search(" ".join(page.split()))
         if pied and pied[1].startswith("26"):
             lues += lire_annexe_26(pied[1], page, url)
-    return [d for d in lues if d]
+    return [d for d in lues if d and not REFUGE.search(d.site)]
 
 
 def dernieres(declarations: list[Declaration]) -> list[Declaration]:
@@ -242,11 +271,11 @@ def _site_du_titre(titre: str) -> str:
 # ——— Collecte ———
 
 
-def recueils(prefecture: str, depuis: str) -> list[dict]:
-    """Recueils qui parlent de vidéoprotection, du plus récent au plus ancien."""
+def recueils(prefecture: str, depuis: str, mot: str = '"vidéoprotection"') -> list[dict]:
+    """Recueils d'Attrap qui contiennent le mot, du plus récent au plus ancien."""
     trouves, page = [], 1
     while True:
-        lu = _lire(ATTRAP, {"s": '"vidéoprotection"', "administration": prefecture, "sort": "desc", "start_date": depuis, "page": page})
+        lu = _lire(ATTRAP, {"s": mot, "administration": prefecture, "sort": "desc", "start_date": depuis, "page": page})
         trouves += lu["elements"]
         if not lu["elements"] or len(trouves) >= lu["total"]:
             return trouves
@@ -254,18 +283,52 @@ def recueils(prefecture: str, depuis: str) -> list[dict]:
 
 
 def recueils_drome(depuis: str) -> list[dict]:
-    """Recueils de la Drôme d'avant 2024, qu'Attrap n'a pas : le site de la préfecture les range par mois."""
+    """Recueils que liste le site de la préfecture de la Drôme, mois par mois."""
     trouves = {}
     debut = date.fromisoformat(depuis)
-    for annee, mois in ((a, m) for a in range(debut.year, 2024) for m in range(1, 13) if (a, m) >= (debut.year, debut.month)):
+    for annee, mois in ((a, m) for a in range(debut.year, date.today().year + 1) for m in range(1, 13) if (a, m) >= (debut.year, debut.month)):
         for page in range(10):
-            reponse = requests.get(RAA_26, params={"month": mois, "year": annee, "page": page}, headers={"User-Agent": USER_AGENT}, timeout=60)
-            reponse.raise_for_status()
-            chemins = set(re.findall(r'href="(/sites/[^"]*/(\d+/\d+)/file/[^"]*\.pdf)"', reponse.text)) - trouves.keys()
-            if not chemins:
+            nouveaux = {r["id"]: r for r in _pdf(_page(RAA_26, {"month": mois, "year": annee, "page": page}), RAA_26)}
+            if not nouveaux.keys() - trouves.keys():
                 break
-            trouves |= {c: {"id": c[1].replace("/", "-"), "url": f"https://www.drome.gouv.fr{c[0]}"} for c in chemins}
+            trouves |= nouveaux
     return list(trouves.values())
+
+
+def recueils_du_site(accueil: str, depuis: str) -> list[dict]:
+    """Recueils de l'Isère ou du Rhône : on descend de l'accueil aux années, puis aux mois ou à la page de chaque recueil."""
+    trouves, vues, a_lire = {}, set(), [accueil]
+    while a_lire:
+        vues.update(a_lire)
+        # Au-delà de deux pages à la fois, les préfectures coupent la connexion.
+        with ThreadPoolExecutor(2) as fils:
+            pages = list(fils.map(_page, a_lire))
+        trouves |= {r["id"]: r for page in pages for r in _pdf(page, accueil)}
+        # L'Isère range ses liens dans un menu déroulant : <option value=Publications/…>.
+        liens = {urljoin(accueil, f"/{lien}") for page in pages for lien in re.findall(r'(?:href="/|<option value=)(Publications/[^" >]*)', page)}
+        a_lire = sorted(lien for lien in liens - vues if lien.startswith(f"{accueil}/") and _assez_recent(lien, depuis))
+    return list(trouves.values())
+
+
+def _assez_recent(lien: str, depuis: str) -> bool:
+    """D'après la dernière année du lien, et son mois s'il en dit un : « …-2021/Recueils-de-decembre »."""
+    annees, mots = re.findall(r"20\d\d", lien), re.split(r"\W", lien.upper())
+    if not annees:
+        return True
+    mois = next((n for n, m in enumerate(MOIS, 1) if cle_commune(m) in mots), 12)
+    # Le Rhône a déjà les pages vides de l'an prochain.
+    return f"{annees[-1]}-{mois:02}" >= depuis[:7] and int(annees[-1]) <= date.today().year
+
+
+def _pdf(page: str, site: str) -> list[dict]:
+    return [
+        {"id": numero.replace("/", "-"), "url": urljoin(site, lien)}
+        for lien, numero in re.findall(r'href="(/[^"]*telechargement/(\d+/\d+)/file/[^"]*\.pdf)"', page)
+    ]
+
+
+def _page(url: str, parametres: dict | None = None) -> str:
+    return _lire(url, parametres or {}, lambda reponse: reponse.text)
 
 
 def texte_du_recueil(recueil: dict, cache: Path) -> str | None:
@@ -306,7 +369,9 @@ def recueillir(sortie: Path, cache: Path, depuis: str, communes: set[str], ville
     detailles = {(ligne["act_id"][:2], ligne["dossier"].split("-")[0]) for ligne in _colonnes(villes)}
     anonymes = {(ligne["act_id"][:2], ligne["dossier"]) for ligne in _colonnes(sortie) if not ligne["site"]}
     cache.mkdir(parents=True, exist_ok=True)
-    listes = [r for p in PREFECTURES for r in recueils(p, depuis)] + recueils_drome(depuis)
+    connus = {f for p in PREFECTURES for r in recueils(p, depuis, "préfecture") for f in FICHIER.findall(r["url"])}
+    des_sites = recueils_drome(depuis) + recueils_du_site(RAA_38, depuis) + recueils_du_site(RAA_69, depuis)
+    listes = [r for p in PREFECTURES for r in recueils(p, depuis)] + [r for r in des_sites if not connus.intersection(FICHIER.findall(r["url"]))]
     with ThreadPoolExecutor(4) as fils:
         textes = list(fils.map(lambda r: texte_du_recueil(r, cache), listes))
     perdus = sum(t is None for t in textes)
@@ -317,7 +382,7 @@ def recueillir(sortie: Path, cache: Path, depuis: str, communes: set[str], ville
         if (d.act_id[:2], d.dossier) not in detailles
     ]
     with ThreadPoolExecutor(4) as fils:
-        placees = list(fils.map(geocoder, dernieres(lues)))
+        placees = list(fils.map(geocoder, (d for d in dernieres(lues) if d.valable(date.today()))))
     gardees = sorted((d for d in placees if d and d.commune_key in communes), key=lambda d: d.act_id)
     with open(sortie, "w", encoding="utf-8", newline="") as fichier:
         plume = csv.DictWriter(fichier, [f.name for f in fields(Declaration)], lineterminator="\n")
@@ -327,14 +392,14 @@ def recueillir(sortie: Path, cache: Path, depuis: str, communes: set[str], ville
           f"{sum(d is None for d in placees)} sans adresse claire ; {len(gardees)} lieux gardés")
 
 
-def _lire(url: str, parametres: dict, essais: int = 4) -> dict:
+def _lire(url: str, parametres: dict, extraire=requests.Response.json, essais: int = 6):
     erreur = ""
     for essai in range(essais):
         time.sleep(3 * essai)
         try:
             reponse = requests.get(url, params=parametres, headers={"User-Agent": USER_AGENT}, timeout=60)
             reponse.raise_for_status()
-            return reponse.json()
+            return extraire(reponse)
         except (requests.RequestException, ValueError) as exc:
             erreur = str(exc)
     raise ErreurSource(f"{url} inutilisable : {erreur}")

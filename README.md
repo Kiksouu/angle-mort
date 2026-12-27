@@ -50,7 +50,7 @@ Ajouter une ville : `pipeline/config/villes.toml`, `app/src/villes.ts`, la matri
 `paquet-nocturne.yml`, et une migration du serveur (limites et import).
 
 Données © contributeurs OpenStreetMap, sous licence ODbL. Lieux déclarés : arrêtés de vidéoprotection
-des préfectures de l'Isère, du Rhône et de la Drôme.
+des préfectures de l'Isère, du Rhône et de la Drôme. Caméras repérées sur photo : Mapillary (CC BY-SA) et Panoramax.
 
 ## Membres
 

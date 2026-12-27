@@ -16,7 +16,7 @@ export interface HorsChamp {
   point: LonLat;
   distanceM: number;
   confiance: NiveauConfiance;
-  /** Une caméra déclarée en préfecture, mais pas localisée, se trouve dans le secteur. */
+  /** Une caméra déclarée ou repérée, mais pas localisée, se trouve dans le secteur. */
   declaree: boolean;
   /** Le point paraît libre, mais une zone filmée est à portée d'erreur du GPS. */
   incertain: boolean;
@@ -61,7 +61,7 @@ function confianceAutour(ville: Ville, lieu: LonLat): Pick<HorsChamp, "confiance
   const proches = [...ville.fiches.values()].filter((f) => distance(f.point, lieu) <= AUTOUR_M);
   const zones = proches.flatMap((f) => f.zone ?? []);
   const connues = zones.filter((z) => z.confiance !== "prudente").length / (zones.length || 1);
-  const declaree = proches.some((f) => f.camera.source === "raa");
+  const declaree = proches.some((f) => f.camera.confiance_position === "site");
   // Aucune caméra relevée autour : c'est peut-être vrai, c'est peut-être que personne n'a regardé.
   const niveau = zones.length === 0 ? 1 : connues >= 0.7 ? 2 : connues >= 0.3 ? 1 : 0;
   return { confiance: NIVEAUX[Math.max(0, niveau - (declaree ? 1 : 0))], declaree };

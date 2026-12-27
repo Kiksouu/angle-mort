@@ -49,7 +49,7 @@ export function horsChamp({ distanceM, confiance, declaree, incertain }: HorsCha
       : "Aucune caméra connue ne voit ce point.",
     confiance: `Confiance ${confiance}`,
     detail: declaree
-      ? "Une caméra déclarée en préfecture se trouve dans ce secteur, à un endroit que l'on ne connaît pas."
+      ? "Une caméra signalée se trouve dans ce secteur, à un endroit que l'on ne connaît pas."
       : "Une caméra privée non relevée reste possible.",
   };
 }
@@ -69,16 +69,18 @@ const TYPES: Record<Camera["type"], string> = {
   panoramique: "Caméra panoramique",
   inconnu: "Caméra de type inconnu",
 };
-/** « 3 caméras autorisées » pour une adresse déclarée en préfecture : leurs types n'y sont pas écrits. */
+/** « 3 caméras autorisées » ou « repérées » pour un emplacement approximatif : leurs types ne sont pas connus. */
 export const typeCamera = (c: Camera): string => {
-  if (c.source !== "raa") return TYPES[c.type];
+  if (c.confiance_position === "point") return TYPES[c.type];
   const { nombre = 1 } = c;
-  return nombre === null ? "Caméras autorisées" : pluriel(nombre, "caméra autorisée", "caméras autorisées");
+  const etat = c.source === "raa" ? "autorisée" : "repérée";
+  return nombre === null ? `Caméras ${etat}s` : pluriel(nombre, `caméra ${etat}`, `caméras ${etat}s`);
 };
 
 const SOURCES: Record<Camera["source"], string> = {
   osm: "Relevée dans OpenStreetMap",
   raa: "Déclaration en préfecture",
+  reperee: "Vue sur une photo ou citée par la presse",
   communaute: "Ajoutée par un utilisateur",
 };
 const STATUTS: Record<string, string> = { verifiee: " · vérifiée", a_confirmer: " · à confirmer" };
@@ -99,8 +101,8 @@ export function origine(c: Camera, z: Zone | null, calibre: boolean): { titre: s
     return {
       titre: "Emplacement approximatif",
       texte: c.nombre === null || (c.nombre ?? 1) > 1
-        ? "On sait que des caméras sont déclarées dans ce secteur, pas où elles sont posées. Aucune zone n'est tracée."
-        : "On sait qu'une caméra est déclarée dans ce secteur, pas où elle est posée. Aucune zone n'est tracée.",
+        ? "On sait que des caméras sont signalées dans ce secteur, pas où elles sont posées. Aucune zone n'est tracée."
+        : "On sait qu'une caméra est signalée dans ce secteur, pas où elle est posée. Aucune zone n'est tracée.",
     };
   }
   const reserve = calibre ? "" : " Ces valeurs sont estimées.";
@@ -121,8 +123,8 @@ export function origine(c: Camera, z: Zone | null, calibre: boolean): { titre: s
 
 export function details(c: Camera): [string, string][] {
   const adresse: [string, string][] = c.adresse ? [["Adresse", c.adresse]] : [];
-  // Une déclaration ne dit rien de la pose : elle nomme le lieu, et parfois combien de caméras.
-  if (c.source === "raa") {
+  // Rien n'est connu de la pose : on nomme le lieu, et parfois combien de caméras.
+  if (c.confiance_position === "site") {
     if (c.operateur) adresse.push(["Lieu", c.operateur]);
     if (c.nombre === null) adresse.push(["Nombre", "non précisé"]);
     return adresse;

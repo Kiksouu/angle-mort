@@ -93,6 +93,11 @@ def test_camera_de_circulation_gardee_vigile_et_interieur_ecartes():
     assert [(c.id, c.exterieur_sur) for c in cameras] == [("osm-node-1", True), ("osm-node-2", False)]
 
 
+def test_camera_hors_service_ecartee():
+    hors_service = {"disused:man_made": "surveillance", "surveillance:type": "camera"}
+    assert cameras_depuis_overpass({"elements": [{"type": "node", "id": 1, "lon": 5.7, "lat": 45.2, "tags": hors_service}]}) == []
+
+
 def test_camera_peut_etre_disparue_signalee():
     [c] = cameras_depuis_overpass({"elements": [noeud(1, fixme="Cette caméra n'est peut-être plus présente")]})
     assert c.presence_sure is False
