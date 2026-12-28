@@ -6,12 +6,13 @@ import type { ErreurTrajet, Trajet } from "./itineraire";
 import type { HorsChamp } from "./placer";
 import type { EtatPosition, PositionConnue } from "./position";
 import type { Changements, ErreurServeur, Proposition, Saisie } from "./serveur";
-import { VILLE } from "./villes";
 
 export const PRECISION_CORRECTE_M = 50;
 
-export const HORS_VILLE = `Tu es en dehors de ${VILLE.nom}.`;
-export const HORS_VILLE_DETAIL = "L'app ne peut rien dire ici. Tu peux changer de ville dans les réglages.";
+export const HORS_VILLE = "Tu es en dehors des villes affichées.";
+export const HORS_VILLE_DETAIL = "L'app ne peut rien dire ici. Les villes se choisissent dans les filtres.";
+export const villesManquantes = (noms: string[]): string =>
+  `${noms.join(" et ")} : pas chargé. Vérifie ta connexion, puis touche « Y aller » dans les filtres.`;
 export const AUCUN_ESPACE = "Aucun endroit public hors champ à proximité.";
 
 export const TRAJET_IMPOSSIBLE: Record<ErreurTrajet["raison"], string> = {
@@ -23,7 +24,7 @@ export const TRAJET_IMPOSSIBLE: Record<ErreurTrajet["raison"], string> = {
 
 export const PAQUET_ILLISIBLE: Record<ErreurPaquet["raison"], string> = {
   reseau: "Les caméras n'ont pas pu être chargées. Vérifie ta connexion.",
-  absent: `Les caméras de ${VILLE.nom} ne sont pas encore en ligne. Réessaie plus tard.`,
+  absent: "Les caméras de cette ville ne sont pas encore en ligne. Réessaie plus tard.",
   format: "Les données ont changé de format. Recharge la page pour mettre l'app à jour.",
   incomplet: "Les données reçues sont incomplètes. Réessaie dans quelques minutes.",
 };
@@ -165,7 +166,7 @@ export const REFUS: Record<string, string> = {
   deja: "Tu l'as déjà fait.",
   auteur: "C'est ta propre contribution : aux autres de confirmer.",
   inconnue: "Cette caméra n'existe plus, ou n'est pas encore connue du serveur.",
-  hors_ville: `Cet endroit est hors de ${VILLE.nom}.`,
+  hors_ville: "Cet endroit est hors des villes affichées.",
   doublon: "Une caméra a déjà été ajoutée à cet endroit.",
   trop: "C'est beaucoup pour une journée. Reprends demain.",
   trop_loin: "C'est trop loin de la caméra. Ajoute plutôt une nouvelle caméra.",

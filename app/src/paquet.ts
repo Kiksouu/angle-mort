@@ -1,6 +1,6 @@
 // Lecture du paquet de données construit chaque nuit (pipeline/README.md).
 import type { FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
-import { VILLE, type VilleProposee } from "./villes";
+import type { VilleProposee } from "./villes";
 
 export type LonLat = [number, number];
 export type TypeCamera = "fixe" | "dome" | "rotative" | "panoramique" | "inconnu";
@@ -72,7 +72,29 @@ export interface Paquet {
 const RACINE: string = import.meta.env.VITE_PAQUET || `${import.meta.env.BASE_URL}paquet`;
 
 export const adressePaquet = ({ dossier }: Pick<VilleProposee, "dossier">, racine = RACINE): string => (dossier ? `${racine}/${dossier}` : racine);
-export const ADRESSE_PAQUET = adressePaquet(VILLE);
+
+/** Plusieurs villes en un seul paquet. Leurs identifiants viennent d'OpenStreetMap ou portent leur commune : aucun ne se répète. */
+export function reunir(paquets: Paquet[]): Paquet {
+  if (paquets.length === 1) return paquets[0];
+  const manifests = paquets.map((p) => p.manifest);
+  const somme = (cle: "cameras" | "zones" | "troncons" | "octets") => manifests.reduce((s, m) => s + m[cle], 0);
+  const collection = <F>(lire: (p: Paquet) => { features: F[] }) => ({ type: "FeatureCollection" as const, features: paquets.flatMap((p) => lire(p).features) });
+  // La plus ancienne : la date affichée ne doit pas flatter la ville restée en arrière.
+  const ancien = manifests.reduce((a, b) => (b.construit_le < a.construit_le ? b : a));
+  return {
+    manifest: {
+      ...ancien, cameras: somme("cameras"), zones: somme("zones"), troncons: somme("troncons"), octets: somme("octets"),
+      defauts_calibres: manifests.every((m) => m.defauts_calibres),
+      attribution: [...new Set(manifests.flatMap((m) => m.attribution.split(" · ")))].join(" · "),
+    },
+    cameras: collection((p) => p.cameras),
+    zones: collection((p) => p.zones),
+    reseau: { noeuds: paquets.flatMap((p) => p.reseau.noeuds), troncons: paquets.flatMap((p) => p.reseau.troncons) },
+    nonCouvertes: collection((p) => p.nonCouvertes),
+    lieux: paquets.flatMap((p) => p.lieux),
+    contour: collection((p) => p.contour),
+  };
+}
 
 const FORMAT = 3;
 /** Son absence veut dire que la ville n'a encore rien publié. */

@@ -21,6 +21,9 @@ export interface Ville {
   releve: XY[][][];
 }
 
+export const relever = ({ contour }: Paquet): XY[][][] =>
+  contour.features.map((f) => f.geometry.coordinates.map((anneau) => anneau.map((c) => versXY(c as LonLat))));
+
 export function preparer(paquet: Paquet): Ville {
   const zones = new Map(paquet.zones.features.map((f) => [f.properties.id, f.properties]));
   const fiches = new Map(
@@ -35,7 +38,7 @@ export function preparer(paquet: Paquet): Ville {
     zones: new IndexZones(paquet.zones),
     libres: new EspaceLibre(paquet.nonCouvertes, paquet.bords),
     fiches,
-    releve: paquet.contour.features.map((f) => f.geometry.coordinates.map((anneau) => anneau.map((c) => versXY(c as LonLat)))),
+    releve: relever(paquet),
   };
 }
 
@@ -44,5 +47,5 @@ export const compterCameras = (fiches: Iterable<FicheCamera>): number =>
   [...fiches].reduce((total, { camera }) => total + (camera.nombre ?? 1) - (camera.deja_relevees ?? 0), 0);
 
 /** Au-delà, les caméras n'ont pas toutes été relevées : l'app ne peut rien affirmer. */
-export const dansLaVille = (ville: Ville, lieu: LonLat): boolean =>
-  ville.releve.some((polygone) => dansPolygone(versXY(lieu), polygone));
+export const dansLaVille = ({ releve }: Pick<Ville, "releve">, lieu: LonLat): boolean =>
+  releve.some((polygone) => dansPolygone(versXY(lieu), polygone));

@@ -1,8 +1,12 @@
 // Les réglages de l'utilisateur, gardés sur le téléphone seulement.
 
 export interface Valeurs {
-  /** Ses données et sa carte se chargent au lancement (villes.ts). */
+  /** La dernière regardée : la carte s'y ouvre au lancement. */
   ville: "grenoble" | "lyon" | "montelimar";
+  /** Villes affichées. Une ville masquée n'est ni chargée ni comptée. */
+  grenoble: boolean;
+  lyon: boolean;
+  montelimar: boolean;
   theme: "auto" | "clair" | "sombre";
   /** Couleurs de la ville. */
   palette: "riso" | "kraft" | "plan";
@@ -36,7 +40,7 @@ export interface Valeurs {
 }
 
 export const DEFAUTS: Valeurs = {
-  ville: "grenoble", theme: "auto", palette: "riso", encre: "rose", zones: "normales", relief: false,
+  ville: "grenoble", grenoble: true, lyon: true, montelimar: true, theme: "auto", palette: "riso", encre: "rose", zones: "normales", relief: false,
   points: true, champs: true, fondues: true, prudentes: true, interieures: true, noms: true,
   transports: true, commerces: true, restos: true, services: true, culture: true, densite: "tout",
   isoler: false, rayon: 100, viseur: true, vibrer: false, ecran: false, discretion: 50, gaucher: false, grand: false,
@@ -93,7 +97,7 @@ export class Reglages {
     for (const prevenir of this.ecouteurs) prevenir(cle);
   }
 
-  /** Sauf la ville : on remet l'app à neuf, on ne déménage pas. */
+  /** Sauf la ville regardée : on remet l'app à neuf, on ne déménage pas. */
   remettre(): void {
     for (const cle of CLES) if (cle !== "ville") this.regler(cle, DEFAUTS[cle] as never);
   }

@@ -1,5 +1,6 @@
 // Les écrans : la carte, un menu en bas, et un panneau qui ne montre qu'une vue à la fois.
 import { camerasAutour, etatIci, type Etat, ruesVues } from "./alentours";
+import type { Atlas } from "./atlas";
 import type { Carte, Repere } from "./carte";
 import { Communaute } from "./communaute";
 import { Feuille, type Taille } from "./feuille";
@@ -7,7 +8,7 @@ import { CLES_CAMERAS, masquees } from "./filtres";
 import { distance } from "./geo";
 import { calculer, ErreurTrajet } from "./itineraire";
 import { ANNONCES, annonceDuJour, boutiqueNative, EDITION, Pro } from "./offre";
-import type { LonLat } from "./paquet";
+import { type LonLat, reunir } from "./paquet";
 import { plusProcheLibre } from "./placer";
 import { type EtatPosition, Gps } from "./position";
 import { chercher } from "./recherche";
@@ -16,7 +17,7 @@ import { FAMILLES, GLYPHES } from "./reperes";
 import * as textes from "./textes";
 import { aspectDe, habillerPage, surTheme } from "./theme";
 import { compterCameras, dansLaVille, type FicheCamera, type Ville } from "./ville";
-import { VILLE } from "./villes";
+import { choisies, NOMS_VILLES, type NomVille, VILLES, villeProche } from "./villes";
 import { morceauxFilmes, zonesTraversees } from "./zones";
 
 type Vue =
@@ -41,7 +42,7 @@ const LISTE_MAX = 40;
 const HAUTES = new Set<Vue>(["cameras", "legende", "compte", "reglages", "pro", "moderation"]);
 const HABITS = new Set<keyof Valeurs>(["theme", "palette", "encre", "zones", "transports", "commerces", "restos", "services", "culture", "densite", "noms", "fondues", ...CLES_CAMERAS]);
 /** Ce que le panneau des filtres peut masquer. */
-const FILTRES = [...CLES_CAMERAS, "transports", "commerces", "restos", "services", "culture", "noms"] as const;
+const FILTRES = [...NOMS_VILLES, ...CLES_CAMERAS, "transports", "commerces", "restos", "services", "culture", "noms"] as const;
 
 const ICONES = { fixe: "cam-fixe", dome: "cam-dome", rotative: "cam-rotative", panoramique: "cam-panoramique", inconnu: "cam-inconnue" };
 const TITRES: Record<But, string> = { depart: "D'où pars-tu ?", arrivee: "Où vas-tu ?", placer: "Autour de quel endroit ?" };
@@ -85,18 +86,16 @@ export class Interface {
   private pro = new Pro(localStorage);
   private boutique = boutiqueNative(window as never);
   private lancement = true;
+  /** Change à chaque choix de villes : un paquet arrivé trop tard ne remet pas une ville masquée entre-temps. */
+  private composition = 0;
+  private manquantes: NomVille[] = [];
 
-  constructor(private ville: Ville, private carte: Carte, private reglages: Reglages) {
-    const { manifest } = ville.paquet;
+  constructor(private ville: Ville, private affichees: NomVille[], private atlas: Atlas, private carte: Carte, private reglages: Reglages) {
     this.feuille = new Feuille($("feuille"), $("poignee"), () => this.surTaille(), () => this.montrer("accueil"));
     this.compter();
-    $("compteur-ville").textContent = VILLE.court;
     $("compteur").hidden = false;
-    $("donnees").textContent =
-      `Données du ${textes.dateDonnees(manifest.construit_le)}.` +
-      (manifest.defauts_calibres ? "" : " Les zones sont estimées, pas mesurées : une caméra peut voir plus loin.");
     this.brancher();
-    this.communaute = new Communaute(ville.paquet, ville, carte, {
+    this.communaute = new Communaute(ville.paquet, ville, atlas, carte, {
       montrer: (vue) => this.montrer(vue),
       vue: () => this.vue,
       ouvrirFiche: (fiche) => this.ouvrirFiche(fiche),
@@ -108,9 +107,9 @@ export class Interface {
     this.brancherReglages();
     this.brancherPro();
     $<HTMLInputElement>("discretion").value = String(this.reglages.lire("discretion"));
-    $("legende-modele").hidden = !ville.paquet.zones.features.some((z) => z.properties.confiance === "modele");
     if (this.reglages.lire("relief")) this.basculer3d();
     this.montrer("accueil");
+    void this.composer();
   }
 
   /** L'écran rose du lancement se replie dans le bandeau, qui s'en va à son tour. */
@@ -126,11 +125,51 @@ export class Interface {
     }, LANCEMENT_MS);
   }
 
+  /** Le compteur, la date des données et l'état de chaque ville dans les filtres. */
   private compter(): void {
-    $("total").textContent = compterCameras(this.ville.fiches.values()).toLocaleString("fr-FR");
+    const { manifest, zones } = this.ville.paquet;
+    const fiches = [...this.ville.fiches.values()];
+    $("total").textContent = compterCameras(fiches).toLocaleString("fr-FR");
+    $("compteur-ville").textContent = this.affichees.length === 1 ? VILLES[this.affichees[0]].court : `${this.affichees.length} villes`;
+    $("donnees").textContent =
+      `Données du ${textes.dateDonnees(manifest.construit_le)}.` +
+      (manifest.defauts_calibres ? "" : " Les zones sont estimées, pas mesurées : une caméra peut voir plus loin.");
+    $("legende-modele").hidden = !zones.features.some((z) => z.properties.confiance === "modele");
+    for (const nom of NOMS_VILLES) {
+      const siennes = () => compterCameras(fiches.filter((f) => villeProche(f.point) === nom)).toLocaleString("fr-FR");
+      $(`etat-${nom}`).textContent =
+        !this.reglages.lire(nom) ? "Masquée" : this.affichees.includes(nom) ? `${siennes()} caméras` : this.manquantes.includes(nom) ? "Pas chargée" : "Chargement…";
+    }
   }
 
-  /** Les ajouts des membres viennent d'être fondus dans la carte : ce qui est affiché se recalcule. */
+  /** Charge les villes gardées par les filtres et les réunit sur la carte. */
+  private async composer(): Promise<void> {
+    const ici = ++this.composition;
+    const voulues = choisies(this.reglages.tout());
+    this.manquantes = [];
+    this.compter();
+    const paquets = await Promise.all(voulues.map((nom) => this.atlas.charger(nom).catch(() => null)));
+    if (ici !== this.composition) return;
+    this.manquantes = voulues.filter((_, i) => !paquets[i]);
+    const pretes = voulues.filter((_, i) => paquets[i]);
+    if (this.manquantes.length) this.avertir(textes.villesManquantes(this.manquantes.map((nom) => VILLES[nom].court)));
+    // Aucune n'est arrivée : celles d'avant restent, plutôt qu'une carte vide.
+    if (pretes.length && [...pretes].sort().join() !== [...this.affichees].sort().join()) {
+      this.affichees = pretes;
+      await this.communaute.changerPublique(reunir(paquets.filter((p) => p !== null)));
+    }
+    if (ici === this.composition) this.compter();
+  }
+
+  private async allerA(nom: NomVille): Promise<void> {
+    this.montrer("accueil");
+    this.carte.sauter(VILLES[nom].centre);
+    if (this.affichees.includes(nom)) return;
+    if (this.reglages.lire(nom)) await this.composer();
+    else this.reglages.regler(nom, true);
+  }
+
+  /** D'autres villes, ou des ajouts de membres fondus dans la carte : ce qui est affiché se recalcule. */
   private changerVille(ville: Ville): void {
     this.ville = ville;
     this.carte.changerVille(ville);
@@ -156,7 +195,12 @@ export class Interface {
 
   private brancher(): void {
     this.carte.surAppui((point, fiche, repere) => this.appui(point, fiche, repere));
-    this.carte.surGeste((enCours) => document.body.classList.toggle("glisse", enCours && this.vue !== "ajout"));
+    this.carte.surGeste((enCours) => {
+      document.body.classList.toggle("glisse", enCours && this.vue !== "ajout");
+      if (!enCours) this.reglages.regler("ville", villeProche(this.carte.centre()));
+    });
+    for (const nom of NOMS_VILLES) $(`aller-${nom}`).addEventListener("click", () => void this.allerA(nom));
+    addEventListener("online", () => this.manquantes.length && void this.composer());
     // Un second appui sur l'onglet ouvert ramène à la carte.
     const onglet = (id: string, vues: Vue[], ouvrir: () => void) =>
       $(id).addEventListener("click", () => (vues.includes(this.vue) ? this.quitter() : ouvrir()));
@@ -471,11 +515,12 @@ export class Interface {
 
   private resultats(): void {
     const texte = $<HTMLInputElement>("saisie").value;
-    const trouves = chercher(this.ville.paquet.lieux, texte, 5);
+    const trouves = chercher(this.ville.paquet.lieux, texte, villeProche(this.carte.centre()), 5);
     $("lieux").replaceChildren(
       ...trouves.map((lieu) => {
         const bouton = document.createElement("button");
         bouton.textContent = lieu.nom;
+        if (this.affichees.length > 1) bouton.append(Object.assign(document.createElement("small"), { textContent: VILLES[lieu.ville].court }));
         bouton.addEventListener("click", () => void this.choisir(this.but, lieu));
         const li = document.createElement("li");
         li.append(bouton);
@@ -710,14 +755,19 @@ export class Interface {
           montrer();
           return this.montrer("pro");
         }
+        if (NOMS_VILLES.some((nom) => nom === cle) && !c.checked && choisies(this.reglages.tout()).length === 1) {
+          montrer();
+          return this.avertir("Garde au moins une ville.");
+        }
         const valeur = c.type === "radio" ? (typeof DEFAUTS[cle] === "number" ? Number(c.value) : c.value) : c.checked;
         this.reglages.regler(cle, valeur as never);
       });
     }
     $("reglages-origine").addEventListener("click", () => this.reglages.remettre());
     this.reglages.surChangement((cle) => {
-      if (cle === "ville") return location.reload();
+      if (cle === "ville") return;
       montrer();
+      if (NOMS_VILLES.some((nom) => nom === cle)) void this.composer();
       habillerPage(this.reglages);
       if (HABITS.has(cle)) this.habiller();
       this.rappeler();

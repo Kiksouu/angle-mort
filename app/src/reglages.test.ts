@@ -38,8 +38,8 @@ test("navigation privée : l'app marche même sans pouvoir enregistrer", () => {
   expect(r.lire("rayon")).toBe(50);
 });
 
-test("remettre les réglages ne change pas de ville", () => {
-  const r = new Reglages(memoire({ "angle-mort-reglages": JSON.stringify({ ville: "lyon", rayon: 50 }) }));
+test("remettre les réglages garde la ville regardée", () => {
+  const r = new Reglages(memoire({ "angle-mort-reglages": JSON.stringify({ ville: "lyon", lyon: false, rayon: 50 }) }));
   r.remettre();
   expect(r.tout()).toEqual({ ...DEFAUTS, ville: "lyon" });
 });

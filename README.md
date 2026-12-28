@@ -33,7 +33,7 @@ Essais sur les vraies données, après `npm run build` :
 
 ```
 PAQUET=../dist/paquet/<version> npx vitest run --config outils/vitest.config.ts
-VILLE=lyon PAQUET=../dist/paquet/lyon/<version> npx vitest run --config outils/vitest.config.ts
+PAQUET=../dist/paquet/lyon/<version> npx vitest run --config outils/vitest.config.ts
 node outils/essai.mjs <adresse de l'app> captures <partie>
 ```
 
@@ -42,6 +42,8 @@ node outils/essai.mjs <adresse de l'app> captures <partie>
 Deux workflows publient sur la branche `gh-pages` : `app.yml` à chaque changement de l'app,
 `paquet-nocturne.yml` chaque nuit. Chacun garde ce que l'autre a publié. Lancer d'abord le paquet
 nocturne : sans données, l'app affiche un écran de panne.
+
+La carte réunit toutes les villes ; les filtres en masquent. La dernière regardée se charge en premier.
 
 Grenoble est dans `paquet/`, les autres villes dans `paquet/lyon/` et `paquet/montelimar/`. Une ville dont
 la construction échoue garde son dernier bon paquet, et le lancement est marqué en échec.

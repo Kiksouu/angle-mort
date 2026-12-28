@@ -20,11 +20,11 @@ const ajout = (x: number, y: number, plus = {}) => {
   const [lon, lat] = a(x, y);
   return { id: "com-1", lon, lat, type: "dome" as const, direction: null, support: "mur", statut: "a_confirmer", ...plus };
 };
-const ville = (c: Partial<Contributions>, murs = batiments()) => preparer(fusionner(petitPaquet(), { ...RIEN, ...c }, murs));
+const ville = (c: Partial<Contributions>, murs = batiments()) => preparer(fusionner(petitPaquet(), { ...RIEN, ...c }, () => murs));
 
 test("sans contribution, le paquet public est rendu tel quel", () => {
   const p = petitPaquet();
-  expect(fusionner(p, RIEN, batiments())).toBe(p);
+  expect(fusionner(p, RIEN, () => batiments())).toBe(p);
 });
 
 test("une caméra ajoutée filme aussitôt, et le trajet le sait", () => {
@@ -44,7 +44,7 @@ test("les ajouts des autres villes n'entrent pas dans la carte", () => {
 
 test("le paquet public n'est jamais modifié", () => {
   const p = petitPaquet();
-  fusionner(p, { ...RIEN, ajouts: [ajout(50, 62)], statuts: { c1: "masquee" } }, batiments());
+  fusionner(p, { ...RIEN, ajouts: [ajout(50, 62)], statuts: { c1: "masquee" } }, () => batiments());
   expect(p).toEqual(petitPaquet());
 });
 
@@ -99,7 +99,7 @@ test("les corrections s'appliquent dans l'ordre, champ par champ", () => {
 test("« Hors champ » sort de la zone d'une caméra ajoutée en pleine place", () => {
   const p = petitPaquet();
   p.nonCouvertes.features = [rectangle(-150, 100, 250, 500)];
-  const v = preparer(fusionner(p, { ...RIEN, ajouts: [ajout(50, 300)] }, batiments()));
+  const v = preparer(fusionner(p, { ...RIEN, ajouts: [ajout(50, 300)] }, () => batiments()));
   const r = plusProcheLibre(v, a(50, 300))!;
   expect(v.zones.en(r.point)).toEqual([]);
   expect(r.distanceM).toBeGreaterThan(40);
@@ -107,7 +107,7 @@ test("« Hors champ » sort de la zone d'une caméra ajoutée en pleine place", 
 });
 
 test("sans les bâtiments, la vue n'est pas coupée : plus grand, donc prudent", () => {
-  const v = preparer(fusionner(petitPaquet(), { ...RIEN, ajouts: [ajout(50, 100)] }, null));
+  const v = preparer(fusionner(petitPaquet(), { ...RIEN, ajouts: [ajout(50, 100)] }, () => undefined));
   expect(v.zones.en(a(50, 130))).toEqual(["com-1"]);
 });
 

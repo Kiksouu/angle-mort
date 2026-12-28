@@ -1,7 +1,6 @@
 // Épreuve sur un vrai paquet : PAQUET=chemin/vers/version npx vitest run --config outils/vitest.config.ts
-// Pour une autre ville que Grenoble, ajouter VILLE=lyon ou VILLE=montelimar.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { distance, versLonLat, versXY } from "../src/geo";
 import { calculer, ErreurTrajet } from "../src/itineraire";
 import type { LonLat, Paquet } from "../src/paquet";
@@ -9,9 +8,6 @@ import { plusProcheLibre } from "../src/placer";
 import { dansLaVille, preparer } from "../src/ville";
 import { lireBatiments, zoneDe } from "../src/vision";
 import { IndexZones, morceauxFilmes } from "../src/zones";
-
-// Avant les imports : l'échelle de la carte suit la ville réglée.
-vi.hoisted(() => vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ ville: process.env.VILLE }) }));
 
 const lire = (f: string) => JSON.parse(readFileSync(`${process.env.PAQUET}/${f}`, "utf8"));
 const paquet = {

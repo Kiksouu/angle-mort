@@ -11,13 +11,14 @@ import { Fondeur } from "./fondeur";
 import { distance, versLonLat, versXY } from "./geo";
 import liberty from "./liberty.json";
 import { marges } from "./marges";
-import { incertaine, type LonLat, type Zone } from "./paquet";
+import { incertaine, type LonLat, type Paquet, type Zone } from "./paquet";
 import type { Valeurs } from "./reglages";
 import { EXPRESSION_IMAGE, filtreReperes, familleDe, genreDe, nomRepere } from "./reperes";
 import type { FicheCamera, Ville } from "./ville";
-import { VILLE } from "./villes";
+import { villeProche } from "./villes";
 
 const TOUCHER_PX = 10;
+const ZOOM_VILLE = 15.6;
 const MENTIONS_MS = 8000;
 const FONTE_MS = 800;
 const BLEU_MOI = "#1787E0";
@@ -35,6 +36,7 @@ export interface Repere {
   point: LonLat;
 }
 
+type Zones = Paquet["zones"]["features"];
 type Traces = { principal: LonLat[]; approches: LonLat[][]; filmes: LonLat[][]; autre: LonLat[] | null };
 
 export class Carte {
@@ -44,13 +46,27 @@ export class Carte {
   private relief = false;
   private estompe = false;
   /** Pour quoi les zones ont été fondues : le calcul ne se refait que si les caméras montrées changent. */
-  private fonduPour: { ville: Ville; prudentes: boolean; interieures: boolean } | null = null;
+  private fonduPour: { zones: Zones; prudentes: boolean; interieures: boolean } | null = null;
   private fonduPret = false;
   private fonte: Promise<void> = Promise.resolve();
   private fondeur = new Fondeur();
   private habillage: Promise<void> = Promise.resolve();
+  private mentions: maplibregl.AttributionControl | null = null;
 
-  private constructor(private map: maplibregl.Map, private ville: Ville, private aspect: Aspect) {}
+  private constructor(private map: maplibregl.Map, private ville: Ville, private zones: Zones, private aspect: Aspect) {
+    map.on("moveend", () => {
+      if (this.situer()) this.remettre();
+    });
+  }
+
+  /** Ne dessine que les zones de la ville regardée : celles des trois à la fois doubleraient la mémoire prise. */
+  private situer(): boolean {
+    const zones = zonesAutour(this.ville, this.centre());
+    if (zones.length === this.zones.length && zones.every((z, i) => z === this.zones[i])) return false;
+    this.zones = zones;
+    this.map.getSource<GeoJSONSource>("zones")?.setData(collection(zones));
+    return true;
+  }
 
   /** Applique thème, couleur des zones et repères, un changement après l'autre. */
   habiller(aspect: Aspect): Promise<void> {
@@ -66,7 +82,7 @@ export class Carte {
       const encre = encreDe(aspect.sombre, aspect.encre, aspect.palette);
       this.map.setStyle(styleRiso(liberty as StyleSpecification, encre), { diff: false });
       await new Promise((prete) => this.map.once("style.load", prete));
-      ajouterCouches(this.map, this.ville, encre);
+      ajouterCouches(this.map, this.ville, this.zones, encre);
       for (const [source, features] of this.donnees) this.donner(source, features);
     }
     this.remettre();
@@ -106,13 +122,13 @@ export class Carte {
   }
 
   private demanderFonte(dedans: string[]): void {
-    const { ville, aspect: { prudentes, interieures } } = this;
+    const { zones, aspect: { prudentes, interieures } } = this;
     const deja = this.fonduPour;
-    if (deja?.ville === ville && deja.prudentes === prudentes && deja.interieures === interieures) return;
-    const demande = (this.fonduPour = { ville, prudentes, interieures });
+    if (deja?.zones === zones && deja.prudentes === prudentes && deja.interieures === interieures) return;
+    const demande = (this.fonduPour = { zones, prudentes, interieures });
     this.fonduPret = false;
     const vue = zoneVue(this.aspect, dedans);
-    this.fonte = this.fondeur.fondre(ville.paquet.zones.features.filter((z) => vue(z.properties))).then((surfaces) => {
+    this.fonte = this.fondeur.fondre(zones.filter((z) => vue(z.properties))).then((surfaces) => {
       if (!surfaces || this.fonduPour !== demande) return;
       // L'ancienne adresse ne sert plus : sans ça, chaque changement garderait 10 Mo en mémoire.
       const avant = this.donnees.get("zones-fondues");
@@ -121,6 +137,17 @@ export class Carte {
       this.fonduPret = true;
       this.remettre();
     });
+  }
+
+  /** Les sources à citer changent avec les villes. */
+  private mentionner(): void {
+    const { attribution } = this.ville.paquet.manifest;
+    if (this.mentions?.options.customAttribution === attribution) return;
+    if (this.mentions) this.map.removeControl(this.mentions);
+    this.mentions = new maplibregl.AttributionControl({ compact: true, customAttribution: attribution });
+    this.map.addControl(this.mentions);
+    // Lisibles à leur arrivée, puis repliées derrière le « i ».
+    setTimeout(() => this.map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"), MENTIONS_MS);
   }
 
   /** N'affiche qu'une caméra et sa zone. null : toutes. */
@@ -139,10 +166,12 @@ export class Carte {
     });
   }
 
-  /** Redessine caméras et zones après une fusion avec les ajouts des membres. */
+  /** Redessine caméras et zones après une fusion avec les ajouts des membres, ou un changement de villes. */
   changerVille(ville: Ville): void {
     this.ville = ville;
-    this.map.getSource<GeoJSONSource>("zones")?.setData(ville.paquet.zones);
+    this.situer();
+    this.map.getSource<GeoJSONSource>("hors-releve")?.setData(horsReleve(ville));
+    this.mentionner();
     this.donner("cameras", pointsCameras(ville));
     this.remettre();
   }
@@ -187,27 +216,26 @@ export class Carte {
     this.donner("apercu", zone ? [zone] : []);
   }
 
-  static async creer(conteneur: HTMLElement, ville: Ville, aspect: Aspect, surPanneDuFond: () => void): Promise<Carte> {
+  static async creer(conteneur: HTMLElement, ville: Ville, centre: LonLat, aspect: Aspect, surPanneDuFond: () => void): Promise<Carte> {
     const encre = encreDe(aspect.sombre, aspect.encre, aspect.palette);
     const map = new maplibregl.Map({
       container: conteneur,
       style: styleRiso(liberty as StyleSpecification, encre),
-      center: VILLE.centre,
-      zoom: 15.6,
+      center: centre,
+      zoom: ZOOM_VILLE,
       minZoom: 11,
       attributionControl: false,
     });
-    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: ville.paquet.manifest.attribution }));
     map.on("error", (e) => {
       if (import.meta.env.DEV) console.warn("carte :", e.error?.message);
       if ("sourceId" in e && e.sourceId === "openmaptiles") surPanneDuFond();
     });
     // « load » attend le fond de carte : s'il est en panne, les caméras doivent s'afficher quand même.
     await new Promise((prete) => map.once("style.load", prete));
-    ajouterCouches(map, ville, encre);
-    // Lisibles au lancement, puis repliées derrière le « i ».
-    setTimeout(() => conteneur.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"), MENTIONS_MS);
-    const carte = new Carte(map, ville, aspect);
+    const zones = zonesAutour(ville, centre);
+    ajouterCouches(map, ville, zones, encre);
+    const carte = new Carte(map, ville, zones, aspect);
+    carte.mentionner();
     if (import.meta.env.DEV) Object.assign(window, { __carte: carte });
     carte.remettre();
     // Au lancement on attend un peu, pour ne pas montrer l'empilement puis le remplacer.
@@ -272,6 +300,11 @@ export class Carte {
     this.donner("marque", lieu ? [point(lieu)] : []);
   }
 
+  /** Sans vol : entre deux villes, la carte chargerait des centaines de kilomètres pour rien. */
+  sauter(lieu: LonLat): void {
+    this.map.jumpTo({ center: lieu, zoom: ZOOM_VILLE });
+  }
+
   centre(): LonLat {
     const { lng, lat } = this.map.getCenter();
     return [lng, lat];
@@ -327,11 +360,11 @@ const ZONES: [string, FilterSpecification][] = [
 
 const fondue = (couche: string) => `${couche}-fondue`;
 
-function ajouterCouches(map: maplibregl.Map, ville: Ville, encre: Encre): void {
+function ajouterCouches(map: maplibregl.Map, ville: Ville, zones: Zones, encre: Encre): void {
   for (const [nom, image] of dessins(encre)) map.addImage(nom, image, { pixelRatio: DENSITE });
 
   map.addSource("hors-releve", { type: "geojson", data: horsReleve(ville) });
-  map.addSource("zones", { type: "geojson", data: ville.paquet.zones });
+  map.addSource("zones", { type: "geojson", data: collection(zones) });
   map.addSource("cameras", { type: "geojson", data: collection(pointsCameras(ville)) });
   for (const id of ["trajet", "reperes", "placer", "selection", "construction", "moi", "apercu", "marque", "zones-fondues"]) {
     map.addSource(id, { type: "geojson", data: collection([]) });
@@ -437,6 +470,12 @@ function ajouterCouches(map: maplibregl.Map, ville: Ville, encre: Encre): void {
   map.addLayer({ id: "moi", type: "circle", source: "moi",
     paint: { "circle-radius": 9.5, "circle-color": BLEU_MOI, "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 4 } });
 
+}
+
+/** Zones de la ville la plus proche d'un lieu. */
+export function zonesAutour({ paquet }: Pick<Ville, "paquet">, lieu: LonLat): Zones {
+  const ici = villeProche(lieu);
+  return paquet.zones.features.filter(({ geometry: g }) => villeProche((g.type === "Polygon" ? g.coordinates[0][0] : g.coordinates[0][0][0]) as LonLat) === ici);
 }
 
 const pointsCameras = (ville: Ville): Feature[] =>
