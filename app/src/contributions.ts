@@ -37,11 +37,11 @@ type FeatureZone = Feature<Polygon | MultiPolygon, Zone>;
 type Boite = [number, number, number, number];
 const CACHEES = ["masquee", "retiree"];
 
-/** Le serveur garde les ajouts de toutes les villes : on n'en retient que ceux de la carte ouverte. */
-export const deLaVille = (c: Contributions, ville: Ville): Contributions =>
+/** Le serveur garde les ajouts de toutes les villes : on n'en retient que ceux des villes affichées. */
+export const deLaVille = (c: Contributions, ville: Pick<Ville, "releve">): Contributions =>
   ({ ...c, ajouts: c.ajouts.filter(({ lon, lat }) => dansLaVille(ville, [lon, lat])) });
 
-export function fusionner(paquet: Paquet, c: Contributions, batiments: Batiments | null): Paquet {
+export function fusionner(paquet: Paquet, c: Contributions, batimentsDe: (lieu: LonLat) => Batiments | undefined): Paquet {
   if (!c.ajouts.length && !c.corrections.length && !Object.keys(c.statuts).length) return paquet;
 
   const cameras = new Map<string, Feature<Point, Camera>>(paquet.cameras.features.map((f) => [f.properties.id, f]));
@@ -71,7 +71,11 @@ export function fusionner(paquet: Paquet, c: Contributions, batiments: Batiments
 
   const nouvelles: FeatureZone[] = [...aRecalculer]
     .filter((id) => cameras.has(id))
-    .map((id) => zoneDe(cameras.get(id)!.properties, cameras.get(id)!.geometry.coordinates as LonLat, batiments ?? SANS_BATIMENTS));
+    .map((id) => {
+      const { properties, geometry } = cameras.get(id)!;
+      const lieu = geometry.coordinates as LonLat;
+      return zoneDe(properties, lieu, batimentsDe(lieu) ?? SANS_BATIMENTS);
+    });
   const perimee = (z: FeatureZone) => cachees.has(z.properties.id) || aRecalculer.has(z.properties.id);
   const retirees = paquet.zones.features.filter(perimee);
   const zones = { ...paquet.zones, features: [...paquet.zones.features.filter((z) => !perimee(z)), ...nouvelles] };

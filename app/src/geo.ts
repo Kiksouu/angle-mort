@@ -1,17 +1,24 @@
 // Géométrie à l'échelle d'une ville : le plan local suffit, l'écart est de quelques centimètres.
 import type { LonLat } from "./paquet";
-import { VILLE } from "./villes";
+import { VILLES } from "./villes";
 
-const MX = 111_320 * Math.cos((VILLE.latitude * Math.PI) / 180);
 const MY = 111_132;
+/** Chaque ville a son échelle est-ouest, valable jusqu'à mi-chemin de la suivante : aucune rue ne franchit ces limites. */
+const BANDES = Object.values(VILLES).map((v) => v.latitude).sort((a, b) => a - b)
+  .map((latitude, i, toutes) => ({ jusqua: i + 1 < toutes.length ? (latitude + toutes[i + 1]) / 2 : Infinity, mx: 111_320 * Math.cos((latitude * Math.PI) / 180) }));
+
+function echelle(lat: number): number {
+  for (const { jusqua, mx } of BANDES) if (lat < jusqua) return mx;
+  return BANDES[0].mx;
+}
 
 export type XY = [number, number];
 
-export const versXY = ([lon, lat]: LonLat): XY => [lon * MX, lat * MY];
-export const versLonLat = ([x, y]: XY): LonLat => [x / MX, y / MY];
+export const versXY = ([lon, lat]: LonLat): XY => [lon * echelle(lat), lat * MY];
+export const versLonLat = ([x, y]: XY): LonLat => [x / echelle(y / MY), y / MY];
 
 export function distance(p: LonLat, q: LonLat): number {
-  return Math.hypot((p[0] - q[0]) * MX, (p[1] - q[1]) * MY);
+  return Math.hypot((p[0] - q[0]) * echelle(p[1]), (p[1] - q[1]) * MY);
 }
 
 /** Point du segment ab le plus proche de p, et sa position entre 0 (a) et 1 (b). */

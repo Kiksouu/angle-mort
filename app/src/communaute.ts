@@ -1,13 +1,15 @@
 // Les écrans des membres : compte, votes et commentaires d'une fiche, ajout, correction, modération.
+import type { Atlas } from "./atlas";
 import type { Carte } from "./carte";
 import { type Contributions, deLaVille, fusionner } from "./contributions";
-import { ADRESSE_PAQUET, type Camera, type LonLat, type Paquet, type TypeCamera } from "./paquet";
+import type { Camera, LonLat, Paquet, TypeCamera } from "./paquet";
 import { reduire } from "./photo";
 import type { EtatPosition } from "./position";
 import { COMPTES_OUVERTS, dejaConnecte, ErreurServeur, type FicheMembres, type Profil, type Proposition, type Saisie, Serveur } from "./serveur";
 import * as textes from "./textes";
-import { dansLaVille, type FicheCamera, preparer, type Ville } from "./ville";
-import { type Batiments, lireBatiments, SANS_BATIMENTS, zoneDe } from "./vision";
+import { dansLaVille, type FicheCamera, preparer, relever, type Ville } from "./ville";
+import { villeProche } from "./villes";
+import { SANS_BATIMENTS, zoneDe } from "./vision";
 
 /** Ce que l'interface principale prête à ces écrans. */
 export interface Hote {
@@ -45,7 +47,6 @@ export class Communaute {
   private serveur: Serveur | null = null;
   private profil: Profil | null = null;
   private contributions: Contributions = { ajouts: [], statuts: {}, corrections: [] };
-  private batiments: Batiments | null = null;
   private fiche: FicheCamera | null = null;
   private inscription = false;
   /** Ajout quand elle est nulle, sinon la caméra qu'on corrige. */
@@ -62,7 +63,7 @@ export class Communaute {
   private enReprise = false;
   private desarmer: (() => void)[] = [];
 
-  constructor(private publique: Paquet, private ville: Ville, private carte: Carte, private hote: Hote) {
+  constructor(private publique: Paquet, private ville: Ville, private atlas: Atlas, private carte: Carte, private hote: Hote) {
     if (!COMPTES_OUVERTS) return;
     $("espace-membre").hidden = false;
     this.brancher();
@@ -183,8 +184,8 @@ export class Communaute {
   /** Télécharge ce qu'ont fait les membres et le fond dans la carte. */
   private async actualiser(): Promise<void> {
     const { epoque } = this;
-    const recues = deLaVille(await this.serveur!.contributions(), this.ville);
-    if (recues.ajouts.length || recues.corrections.length) await this.chargerBatiments();
+    const recues = await this.serveur!.contributions();
+    await this.chargerBatiments(recues);
     if (epoque !== this.epoque) return;
     this.contributions = recues;
     this.chargeA = Date.now();
@@ -192,20 +193,26 @@ export class Communaute {
     this.dessinerCompte();
   }
 
+  /** Les villes affichées ont changé. */
+  async changerPublique(publique: Paquet): Promise<void> {
+    this.publique = publique;
+    await this.chargerBatiments(this.contributions);
+    if (this.publique === publique) this.appliquer();
+  }
+
   private appliquer(): void {
-    this.ville = preparer(fusionner(this.publique, this.contributions, this.batiments));
+    const siennes = deLaVille(this.contributions, { releve: relever(this.publique) });
+    this.ville = preparer(fusionner(this.publique, siennes, (lieu) => this.atlas.batiments(villeProche(lieu))));
     this.hote.changerVille(this.ville);
   }
 
-  private async chargerBatiments(): Promise<void> {
-    if (this.batiments) return;
-    const { version } = this.publique.manifest;
-    try {
-      const r = await fetch(`${ADRESSE_PAQUET}/${version}/batiments.json`, { signal: AbortSignal.timeout(20_000) });
-      if (r.ok) this.batiments = lireBatiments(await r.json());
-    } catch {
-      // Sans eux, les zones ajoutées ne sont pas coupées par les murs : plus grandes, donc prudentes.
-    }
+  /** Les murs des villes affichées où des membres ont ajouté ou corrigé une caméra. */
+  private async chargerBatiments(c: Contributions): Promise<void> {
+    const releve = relever(this.publique);
+    const points = new Map(this.publique.cameras.features.map((f) => [f.properties.id, f.geometry.coordinates as LonLat]));
+    const lieux = [...c.ajouts.map(({ lon, lat }): LonLat => [lon, lat]), ...c.corrections.flatMap(({ camera }) => (points.has(camera) ? [points.get(camera)!] : []))];
+    const villes = new Set(lieux.filter((lieu) => dansLaVille({ releve }, lieu)).map(villeProche));
+    await Promise.all([...villes].map((nom) => this.atlas.chargerBatiments(nom)));
   }
 
   /** Une action à la fois par bouton, et toute panne se dit. */
@@ -452,7 +459,7 @@ export class Communaute {
     this.depart = this.saisie();
     if (fiche) this.carte.viser(fiche.point);
     this.apercu();
-    void this.chargerBatiments().then(() => this.hote.vue() === "ajout" && this.apercu());
+    void this.atlas.chargerBatiments(villeProche(this.point)).then(() => this.hote.vue() === "ajout" && this.apercu());
   }
 
   /** Un appui sur la carte amène ce lieu sous le viseur. */
@@ -506,7 +513,7 @@ export class Communaute {
     $("ajout-degres").textContent = direction === null ? "?" : `${direction}°`;
     $("ajout-cone").setAttribute("transform", `rotate(${direction ?? 0})`);
     const camera = { id: "apercu", type, direction } as Camera;
-    this.carte.apercu(zoneDe(camera, point, this.batiments ?? SANS_BATIMENTS));
+    this.carte.apercu(zoneDe(camera, point, this.atlas.batiments(villeProche(point)) ?? SANS_BATIMENTS));
   }
 
   private async envoyerAjout(): Promise<void> {

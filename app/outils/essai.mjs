@@ -1,6 +1,6 @@
 // Essai de l'app construite dans un vrai Chrome, sans écran, par parties indépendantes.
 // node outils/essai.mjs <adresse de l'app> <dossier des captures> <partie>
-// Parties : telephone, ordinateur, pieges, retard, petits, refus, neuf, filtres, acces, panne, membres. À lancer en parallèle.
+// Parties : telephone, ordinateur, pieges, retard, petits, refus, neuf, filtres, villes, acces, panne, membres. À lancer en parallèle.
 import { pause, hotes, erreurs, cdp, js, jusque, etre, fermer, visible, texte, clic, taper, toucher, taille, photo, verifier, ouvrir, url, fermerChrome } from "./chrome.mjs";
 
 const GRENETTE = [5.7277, 45.1907];
@@ -70,7 +70,7 @@ const carteVisible = () => js(`(() => { let n = 0, t = 0; for (let x = 6; x < in
 const defauts = () => js(`(() => {
   const vu = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getClientRects().length > 0;
   const petites = [...document.querySelectorAll("button, select, input:not(.sr), label.pastille, a.bouton")].filter((e) => vu(e) && !e.closest(".maplibregl-control-container") && !e.matches(".segments input, #poignee"))
-    .map((e) => [e, (e.matches("[type=checkbox]") ? e.closest("label") : e).getBoundingClientRect()]).filter(([, r]) => r.width < 43.5 || r.height < 43.5)
+    .map((e) => [e, (e.matches("[type=checkbox]") ? e.closest("label, .reglage") : e).getBoundingClientRect()]).filter(([, r]) => r.width < 43.5 || r.height < 43.5)
     .map(([e, r]) => (e.id || e.textContent.trim().slice(0, 20)) + " " + Math.round(r.width) + "×" + Math.round(r.height));
   const toile = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   const rgb = (c) => { toile.clearRect(0, 0, 1, 1); toile.fillStyle = c; toile.fillRect(0, 0, 1, 1); return [...toile.getImageData(0, 0, 1, 1).data]; };
@@ -160,11 +160,11 @@ const PARTIES = {
   verifier(/en dehors/.test(await texte("placer-titre")), `147 m après la limite : ${await texte("placer-titre")}`);
   await photo("11-hors-contour");
 
-  await ouvrir(390, 844, [4.8357, 45.764]);
+  await ouvrir(390, 844, [2.3522, 48.8566]);
   await clic("ma-position");
   await jusque(`document.getElementById("temoin").dataset.etat === "dehors"`, "hors de la ville");
   await clic("nav-cameras");
-  verifier(/dehors/.test(await texte("cameras-titre")) && !/aucune/i.test(await texte("vue-cameras")), `à Lyon : ${await texte("temoin")} / ${await texte("cameras-sous")}`);
+  verifier(/dehors/.test(await texte("cameras-titre")) && !/aucune/i.test(await texte("vue-cameras")), `à Paris : ${await texte("temoin")} / ${await texte("cameras-sous")}`);
   },
 
   async petits() {
@@ -339,6 +339,55 @@ const PARTIES = {
       verifier(!repos && !ouvert, `${taille()} noms du menu entiers${repos || ouvert ? `, sauf ${repos} ${ouvert}` : ""}`);
       if (l === 320) await photo("35-menu");
     }
+  },
+
+  /** Trois villes servies : la première ouvre la carte, les autres la rejoignent, les filtres en masquent. */
+  async villes() {
+    const nombre = (id) => js(`Number(document.getElementById("${id}").textContent.replace(/\\D/g, ""))`);
+    const reunies = (n, quoi) => jusque(`[...document.querySelectorAll("[id^=etat-]")].filter((e) => /caméras/.test(e.textContent)).length === ${n}`, quoi);
+    await ouvrir(390, 844, FILME);
+    await reunies(3, "trois villes réunies");
+    const total = await nombre("total");
+    const etats = await Promise.all(["etat-grenoble", "etat-lyon", "etat-montelimar"].map(nombre));
+    verifier(etats.every((n) => n > 0) && etats.reduce((a, b) => a + b) === total, `total ${total} = ${etats.join(" + ")}`);
+    await clic("filtres");
+    await pause(500);
+    await photo("40-villes");
+    await clic("aller-montelimar");
+    await pause(500);
+    await clic("nav-cameras");
+    verifier(await js(`document.querySelectorAll("#voisines button").length > 0`), "à Montélimar, la liste montre ses caméras");
+    await clic("nav-carte");
+    await photo("41-montelimar");
+    await clic("chercher");
+    await taper("victor hugo");
+    await jusque(`document.querySelectorAll("#lieux button").length > 0`, "résultats");
+    verifier(/Montélimar$/.test(await js(`document.querySelector("#lieux button").textContent`)), `la ville regardée d'abord : ${await texte("lieux")}`);
+    await photo("42-recherche");
+    await clic("nav-carte");
+    await regler("lyon");
+    await reunies(2, "Lyon masquée");
+    verifier((await nombre("total")) === etats[0] + etats[2], `sans Lyon : ${await nombre("total")}`);
+    await regler("grenoble");
+    await reunies(1, "Montélimar seule");
+    await regler("montelimar");
+    verifier((await js(`document.querySelector('[data-reglage="montelimar"]').checked`)) && /au moins une/.test(await texte("avis")), "la dernière ville ne se masque pas");
+    await ouvrir(390, 844, FILME);
+    await pause(1500);
+    verifier((await nombre("total")) === etats[2] && (await texte("compteur-ville")) === "Montélimar", "choix gardé au lancement suivant");
+    await clic("aller-lyon");
+    await reunies(2, "Lyon remise par « Y aller »");
+    await pause(500);
+    await clic("nav-cameras");
+    verifier(await js(`document.querySelectorAll("#voisines button").length > 0`), "« Y aller » remet une ville masquée");
+    await clic("nav-carte");
+    await photo("43-lyon");
+    await clic("filtres-tout");
+    await reunies(3, "tout afficher");
+    await ouvrir(320, 568, FILME);
+    await clic("filtres");
+    await reunies(3, "petit écran");
+    await photo("44-villes-petit");
   },
 
   async acces() {

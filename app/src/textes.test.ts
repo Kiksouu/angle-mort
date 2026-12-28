@@ -22,7 +22,7 @@ test("un refus dit quoi faire, sans geste qui ne marche pas", () => {
 });
 
 test("hors de la ville, on ne prétend rien sur les caméras", () => {
-  expect(t.HORS_VILLE).toBe("Tu es en dehors de Grenoble et Saint-Martin-d'Hères.");
+  expect(t.HORS_VILLE).toBe("Tu es en dehors des villes affichées.");
   expect(t.HORS_VILLE).not.toMatch(/aucune/i);
 });
 

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { chargerPaquet, type Paquet } from "./paquet";
+import { chargerPaquet, type Paquet, reunir } from "./paquet";
 import { petitPaquet } from "./petit-paquet";
 
 const FICHIERS: Record<string, (p: Paquet) => unknown> = {
@@ -68,4 +68,14 @@ test("annonce la progression jusqu'à 100 %", async () => {
   await chargerPaquet("/paquet", { lire: servir(p), surProgres: (x) => parts.push(x) });
   expect(parts).toEqual([...parts].sort((x, y) => x - y));
   expect(parts.at(-1)).toBeCloseTo(1);
+});
+
+test("plusieurs villes réunies : tout s'additionne, chaque source est citée une fois, la date est la plus ancienne", () => {
+  const [ici, ailleurs] = [petitPaquet(), petitPaquet({ cameras: ["c2", "c3"] })];
+  Object.assign(ailleurs.manifest, { construit_le: "2026-12-20T03:00:00+00:00", attribution: "© contributeurs OpenStreetMap, ODbL · photos Mapillary, CC BY-SA" });
+  const p = reunir([ici, ailleurs]);
+  expect(p.cameras.features.map((f) => f.properties.id)).toEqual(["c1", "c2", "c3"]);
+  expect(p.reseau.troncons).toHaveLength(8);
+  expect(p.manifest).toMatchObject({ cameras: 3, zones: 2, troncons: 8, construit_le: "2026-12-20T03:00:00+00:00", attribution: ailleurs.manifest.attribution });
+  expect(reunir([ici])).toBe(ici);
 });
