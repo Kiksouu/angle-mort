@@ -1,0 +1,20 @@
+{
+  "version": "20261231-0903",
+  "construit_le": "2026-12-31T09:03:20+00:00",
+  "cameras": 1646,
+  "zones": 1505,
+  "troncons": 35740,
+  "batiments": 24907,
+  "defauts_calibres": false,
+  "attribution": "© contributeurs OpenStreetMap, ODbL · photos Mapillary, CC BY-SA",
+  "fichiers": {
+    "cameras.geojson": "6933414214669474f57621e5b93aeea0c0390606b57648f61922b29d88e1def8",
+    "zones.geojson": "3ee1ba86f902c1abdf380edc0d81a20fdb114dde03228641039bd8ed17c7f61e",
+    "reseau.json": "e153875f67a290880b72b096f2a1f35f9892dede89b6c62ed6077a6e84aedd68",
+    "non_couvertes.geojson": "711aaca3d6976348a6a9d409a289654bcf0d190693652e2bdd7d4db813e9afe7",
+    "contour.geojson": "d8fb2485036ac459e7d4ef1209d0c2f213e6c0c76a5c50110d2baaf72cb6730c",
+    "lieux.json": "e5b0f166f0c1017df5f96937dd12f7ac20232485d9b2adbdfcbece9478b4d365"
+  },
+  "format": 3,
+  "octets": 19918258
+}

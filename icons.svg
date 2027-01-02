@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<!--
+  Angle Mort, icônes dessinées pour l'app.
+  Encres : trait currentColor, puis i0 papier, i1 rose, i2 bleu, i3 jaune (variables CSS). Chaque aplat est imprimé
+  un peu à côté de son trait, comme un passage riso mal calé.
+  « nav- » et « cam- » : illustrations sur une grille de 48. Les autres : grille de 24, trait 2.
+-->
+<defs>
+
+<!-- Menu du bas -->
+<symbol id="nav-carte" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M8 16l12-5 12 5 12-5v30l-12 5-12-5-12 5z" fill="var(--i2,#0078bf)"/>
+  <path d="M5 14l12-5v30L5 44z" fill="var(--i0,#f3f2ec)"/>
+  <path d="M17 9l13 5v30l-13-5z" fill="var(--i3,#ffd23f)"/>
+  <path d="M30 14l12-5v30l-12 5z" fill="var(--i0,#f3f2ec)"/>
+  <path d="M5 14l12-5 13 5 12-5v30l-12 5-13-5-12 5zM17 9v30M30 14v30" fill="none" stroke="currentColor" stroke-width="2.6"/>
+  <path d="M25 31c-6.500-8-9.500-11.500-9.500-16.500a9.500 9.500 0 0 1 19 0C34.500 19.500 31.500 23 25 31z" fill="var(--i1,#ff48b0)"/>
+  <path d="M24 30c-6.500-8-9.500-11.500-9.500-16.500a9.500 9.500 0 0 1 19 0C33.500 18.500 30.500 22 24 30z" fill="none" stroke="currentColor" stroke-width="2.6"/>
+  <circle cx="24" cy="13.500" r="3.600" fill="var(--i0,#f3f2ec)" stroke="currentColor" stroke-width="2.400"/>
+</symbol>
+
+<symbol id="nav-trajet" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M11 40c17 1 3-14 16-15 9-.7 7-8 6-12" fill="none" stroke="currentColor" stroke-width="13"/>
+  <path d="M12 40.500c17 1 3-14 16-15 9-.7 7-8 6-11.500" fill="none" stroke="var(--i2,#0078bf)" stroke-width="8"/>
+  <path d="M15 39.500c9-1 2-13 13-14.500 6.500-.8 6-5 5.500-9" fill="none" stroke="var(--i0,#f3f2ec)" stroke-width="2" stroke-dasharray="3 4.500"/>
+  <circle cx="10.500" cy="39.500" r="5.600" fill="var(--i3,#ffd23f)" stroke="currentColor" stroke-width="2.600"/>
+  <path d="M33 5l13 4.500L33 15z" fill="var(--i1,#ff48b0)"/>
+  <path d="M32 20V3.500M32 4l13 4.500L32 13.500" fill="none" stroke="currentColor" stroke-width="2.600"/>
+</symbol>
+
+<symbol id="nav-placer" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M13 11L3 43h25z" fill="var(--i1,#ff48b0)" opacity=".9"/>
+  <path d="M11.500 11L2.500 42.500H26z" fill="none" stroke="currentColor" stroke-width="2.400" stroke-dasharray="4 4"/>
+  <path d="M4 7.500l15-3 1.800 8.200-15 3z" fill="var(--i3,#ffd23f)" stroke="currentColor" stroke-width="2.600"/>
+  <path d="M29.500 44v-6.500a8 8 0 0 1 16 0V44z" fill="var(--i2,#0078bf)"/>
+  <path d="M28 43v-6.500a8.200 8.200 0 0 1 16.400 0V43z" fill="none" stroke="currentColor" stroke-width="2.600"/>
+  <circle cx="36.200" cy="21" r="5.800" fill="var(--i0,#f3f2ec)" stroke="currentColor" stroke-width="2.600"/>
+  <path d="M33 20.500h2.500M38 20.500h1.500" stroke="currentColor" stroke-width="2.200"/>
+</symbol>
+
+<symbol id="nav-cameras" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M15 27l8-1.500 1.500 8.500H12v6H6V30h8z" fill="var(--i3,#ffd23f)"/>
+  <path d="M13.500 26l8-1.500L23 33H11v6.500H4.500V29h8z" fill="none" stroke="currentColor" stroke-width="2.600"/>
+  <path d="M5 13.500L33 8l3.200 15.500L8 29z" fill="var(--i2,#0078bf)"/>
+  <path d="M3.500 12.500L32 7l3 15.500L6.500 28z" fill="none" stroke="currentColor" stroke-width="2.600"/>
+  <path d="M32 5l8.500-1.700L45 23l-8.800 1.800z" fill="var(--i1,#ff48b0)" stroke="currentColor" stroke-width="2.600"/>
+  <path d="M11 16.500l10-2" stroke="var(--i0,#f3f2ec)" stroke-width="3"/>
+  <circle cx="38.700" cy="14" r="3" fill="var(--i0,#f3f2ec)" stroke="currentColor" stroke-width="2.200"/>
+</symbol>
+
+<symbol id="nav-moi" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M4 46c.6-8.500 5-12.500 12-14h18c7 1.500 11.400 5.500 12 14z" fill="var(--i3,#ffd23f)"/>
+  <path d="M2.500 44.500C3 36 7.500 32 14.500 30.500h19c7 1.500 11.500 5.500 12 14z" fill="none" stroke="currentColor" stroke-width="2.600"/>
+  <path d="M26 4.500c-9.500 0-15 6.500-15 16 0 8 6 15 15 15s15-7 15-15c0-9.500-5.500-16-15-16z" fill="var(--i2,#0078bf)"/>
+  <path d="M24 3C14.500 3 9 9.500 9 19c0 8 6 15.500 15 15.500S39 27 39 19C39 9.500 33.500 3 24 3z" fill="none" stroke="currentColor" stroke-width="2.600"/>
+  <path d="M24 9.500c-6 0-9 4-9 10.500 0 6 4 10 9 10s9-4 9-10c0-6.500-3-10.500-9-10.500z" fill="#1c1b33" stroke="currentColor" stroke-width="2.600"/>
+  <path d="M15.500 17.500h17V20c0 3-1.500 4.800-4 4.800S25 23 24.700 20.700h-1.400C23 23 22 24.800 19.500 24.800s-4-1.800-4-4.800z" fill="var(--i1,#ff48b0)" stroke="var(--i0,#f3f2ec)" stroke-width="1.600"/>
+  <path d="M19 34v6M29 34v6" stroke="currentColor" stroke-width="2.600"/>
+</symbol>
+
+<!-- Types de caméra -->
+<symbol id="cam-fixe" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M16 28l-1 7H8" fill="none" stroke="currentColor" stroke-width="3"/>
+  <path d="M7 28v14" stroke="currentColor" stroke-width="3.400"/>
+  <path d="M7 14.500L33 11l2 14-26 3.500z" fill="var(--i2,#0078bf)"/>
+  <path d="M5.500 13.500L32 10l2 14-26.500 3.500z" fill="none" stroke="currentColor" stroke-width="2.800"/>
+  <path d="M32 7.500l9-1.200L44 25l-9.500 1.300z" fill="var(--i3,#ffd23f)" stroke="currentColor" stroke-width="2.800"/>
+  <circle cx="38" cy="16.200" r="3.200" fill="var(--i0,#f3f2ec)" stroke="currentColor" stroke-width="2.400"/>
+  <path d="M12 17.500l9-1.200" stroke="var(--i0,#f3f2ec)" stroke-width="3"/>
+</symbol>
+
+<symbol id="cam-dome" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M8 18h34c0 11-7 19-17 19S8 29 8 18z" fill="var(--i2,#0078bf)"/>
+  <path d="M7 16.500h34c0 11-7 19-17 19S7 27.500 7 16.500z" fill="none" stroke="currentColor" stroke-width="2.800"/>
+  <path d="M4 9h40v7.500H4z" fill="var(--i3,#ffd23f)" stroke="currentColor" stroke-width="2.800"/>
+  <circle cx="24" cy="24.500" r="5.600" fill="var(--i0,#f3f2ec)" stroke="currentColor" stroke-width="2.800"/>
+  <circle cx="24" cy="24.500" r="1.800" fill="currentColor"/>
+  <path d="M12 21c.6 3 1.700 5.300 3.200 7" fill="none" stroke="var(--i0,#f3f2ec)" stroke-width="2.600"/>
+</symbol>
+
+<symbol id="cam-rotative" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M13 13.500h24c0 9-5 15-12 15s-12-6-12-15z" fill="var(--i2,#0078bf)"/>
+  <path d="M12 12h24c0 9-5 15-12 15S12 21 12 12z" fill="none" stroke="currentColor" stroke-width="2.800"/>
+  <path d="M8 5h32v7H8z" fill="var(--i3,#ffd23f)" stroke="currentColor" stroke-width="2.800"/>
+  <circle cx="24" cy="18" r="4" fill="var(--i0,#f3f2ec)" stroke="currentColor" stroke-width="2.600"/>
+  <path d="M7 31c3 6.500 9.500 9.500 17 9.500S38 37.500 41 31" fill="none" stroke="currentColor" stroke-width="3"/>
+  <path d="M4.500 38.500L7 30.500l7.500 3.200M43.500 38.500L41 30.500l-7.500 3.200" fill="none" stroke="currentColor" stroke-width="3"/>
+</symbol>
+
+<symbol id="cam-panoramique" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round">
+  <circle cx="25" cy="25" r="10.500" fill="var(--i2,#0078bf)"/>
+  <circle cx="24" cy="24" r="10.500" fill="none" stroke="currentColor" stroke-width="2.800"/>
+  <circle cx="24" cy="24" r="4.400" fill="var(--i0,#f3f2ec)" stroke="currentColor" stroke-width="2.600"/>
+  <path d="M24 3.500l4.500 5h-9zM24 44.500l4.500-5h-9zM3.500 24l5-4.500v9zM44.500 24l-5-4.500v9z" fill="var(--i3,#ffd23f)" stroke="currentColor" stroke-width="2.400"/>
+  <path d="M9.500 13A18 18 0 0 1 13 9.500M35 9.500a18 18 0 0 1 3.500 3.500M38.500 35a18 18 0 0 1-3.500 3.500M13 38.500A18 18 0 0 1 9.500 35" fill="none" stroke="currentColor" stroke-width="2.800"/>
+</symbol>
+
+<symbol id="cam-inconnue" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M8 14h34v24H8z" fill="var(--i2,#0078bf)"/>
+  <path d="M6 12h34v24H6z" fill="none" stroke="currentColor" stroke-width="2.800" stroke-dasharray="7 4.500"/>
+  <circle cx="24" cy="24.500" r="10" fill="var(--i3,#ffd23f)" stroke="currentColor" stroke-width="2.800"/>
+  <path d="M20.500 22a3.600 3.600 0 1 1 5 3.300c-1 .5-1.500 1.100-1.500 2.200" fill="none" stroke="currentColor" stroke-width="2.600"/>
+  <circle cx="24" cy="31" r="1.500" fill="currentColor"/>
+</symbol>
+
+<!-- Outils : aplat décalé, puis trait -->
+<symbol id="recherche" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><circle cx="11.500" cy="11.500" r="6.500" fill="var(--i3,#ffd23f)" stroke="none"/><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20.500 20.500" stroke-width="3"/></symbol>
+<symbol id="legende" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21L6 6h15z" fill="var(--i1,#ff48b0)" stroke="none"/><path d="M12 20L4.500 5h15z"/><path d="M10 8.700a2 2 0 1 1 2.700 1.900c-.5.200-.7.600-.7 1.200"/><circle cx="12" cy="14.600" r=".6" fill="currentColor"/></symbol>
+<symbol id="vue-3d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8l8.500 4.700V22L4 17.300z" fill="var(--i2,#0078bf)" stroke="none"/><path d="M12 3l8 4.500-8 4.500-8-4.500z" fill="var(--i3,#ffd23f)" stroke="none"/><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M4 7.500l8 4.500 8-4.500M12 12v9"/></symbol>
+<symbol id="localiser" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="13" cy="13" r="5.500" fill="var(--i2,#0078bf)" stroke="none"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.800" fill="var(--i0,#f3f2ec)" stroke="none"/><path d="M12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22"/></symbol>
+<symbol id="ajouter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="calcul" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14a6 6 0 0 0 9 0l-4.500-9z" fill="var(--i3,#ffd23f)" stroke="none"/><path d="M4 20.500L12 4l8 16.500"/><path d="M7.500 13.300a6.200 6.200 0 0 0 9 0"/><circle cx="12" cy="4" r="1.400" fill="currentColor"/></symbol>
+<symbol id="isoler" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="4" fill="var(--i1,#ff48b0)" stroke="none"/><path d="M4 8.500V4h4.500M15.500 4H20v4.500M20 15.500V20h-4.500M8.500 20H4v-4.500"/><circle cx="12" cy="12" r="3.600"/></symbol>
+<symbol id="oui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7"/></symbol>
+<symbol id="non" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></symbol>
+<symbol id="fermer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+<symbol id="retour" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5.500L8 12l6.500 6.500"/></symbol>
+<symbol id="suivant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"><path d="M9.500 6l6 6-6 6"/></symbol>
+<symbol id="like" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21s-7-4.400-7-10a4 4 0 0 1 7-2.600A4 4 0 0 1 20 11c0 5.600-7 10-7 10z" fill="var(--i1,#ff48b0)" stroke="none"/><path d="M12 20s-7.500-4.400-7.500-10.200A4 4 0 0 1 12 7.300a4 4 0 0 1 7.500 2.500C19.500 15.600 12 20 12 20z"/></symbol>
+<symbol id="photo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="14" r="3.800" fill="var(--i3,#ffd23f)" stroke="none"/><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.800"/></symbol>
+<symbol id="direction" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 13.500l4.500-9.500H8.500z" fill="var(--i1,#ff48b0)" stroke="none"/><circle cx="12" cy="12" r="9"/><path d="M12 13L8 4M12 13l4-9"/><circle cx="12" cy="13" r="1.600" fill="currentColor"/></symbol>
+<symbol id="signaler" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5.500h12.500l-2 4 2 4H6z" fill="var(--i1,#ff48b0)" stroke="none"/><path d="M5 21V4h12.500l-2 4 2 4H5"/></symbol>
+<symbol id="moderation" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h15v14H6z" fill="var(--i3,#ffd23f)" stroke="none"/><path d="M8 4h8v3.500H8z"/><path d="M6 6H4v15h16V6h-2"/><path d="M8.500 14l2.700 2.700 4.500-5.200"/></symbol>
+<symbol id="retirer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 8.500h12L18 21H8.500z" fill="var(--i1,#ff48b0)" stroke="none"/><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></symbol>
+<symbol id="filtres" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 6h17l-6.700 8v7l-3.600-2.200V14z" fill="var(--i1,#ff48b0)" stroke="none"/><path d="M3.500 4.500h17l-6.700 8V20l-3.600-2.200v-5.300z"/></symbol>
+<symbol id="reglages" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><circle cx="9.500" cy="8" r="3" fill="var(--i1,#ff48b0)" stroke="none"/><circle cx="16.500" cy="17" r="3" fill="var(--i3,#ffd23f)" stroke="none"/><path d="M3 7h2.500M11.500 7H21M3 16h9.500M18.500 16H21"/><circle cx="8.500" cy="7" r="3"/><circle cx="15.500" cy="16" r="3"/></symbol>
+<symbol id="theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="var(--i3,#ffd23f)" stroke="none"/><circle cx="12" cy="12" r="8.500"/><path d="M12 3.500v17"/></symbol>
+<symbol id="repere" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 22c-5-6-7-8.500-7-12a7 7 0 0 1 14 0c0 3.500-2 6-7 12z" fill="var(--i2,#0078bf)" stroke="none"/><path d="M12 21c-5-6-7-8.500-7-12a7 7 0 0 1 14 0c0 3.500-2 6-7 12z"/><circle cx="12" cy="9" r="2.500" fill="var(--i0,#f3f2ec)"/></symbol>
+<symbol id="etoile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 4l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L13 18l-5.600 3 1.200-6.200L4 10.500l6.300-.8z" fill="var(--i3,#ffd23f)" stroke="none"/><path d="M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z"/></symbol>
+<symbol id="infos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="13" cy="13" r="8" fill="var(--i2,#0078bf)" opacity=".5" stroke="none"/><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500"/><circle cx="12" cy="7.700" r=".9" fill="currentColor"/></symbol>
+<symbol id="fleche" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"><path d="M12 3.500l6 16-6-3.800-6 3.800z"/></symbol>
+
+</defs>
+</svg>
